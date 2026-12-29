@@ -25,6 +25,8 @@
       airDecel: 550,
       jumpForce: 610,
       jumpCutMultiplier: 0.48,
+      jumpWindImpulseX: 110,
+      jumpWindBoostY: 95,
       coyoteTime: 0.12,
       jumpBufferTime: 0.12,
       startX: 100,
@@ -339,8 +341,14 @@
     }
 
     if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
-      p.vy = -cfg.jumpForce;
+      // Connect active wind direction to jump height, distance & trajectory
+      const windBoostY = Math.max(0, -windState.currentY) * cfg.jumpWindBoostY;
+      p.vy = -(cfg.jumpForce + windBoostY);
+      p.vx += windState.currentX * cfg.jumpWindImpulseX;
+      p.vx = Math.max(-CONFIG.wind.maxWindSpeedX, Math.min(CONFIG.wind.maxWindSpeedX, p.vx));
+
       p.grounded = false;
+      p.standingPlatform = null;
       p.coyoteTimer = 0;
       p.jumpBufferTimer = 0;
       p.scaleX = 0.82;
@@ -349,7 +357,8 @@
 
     // Variable jump height: releasing jump early cuts upward velocity
     if (!keys.jump && p.vy < 0) {
-      p.vy *= Math.pow(cfg.jumpCutMultiplier, dt * 15);
+      const cutFactor = windState.currentY < -0.1 ? 0.65 : cfg.jumpCutMultiplier;
+      p.vy *= Math.pow(cutFactor, dt * 15);
     }
 
     // 3. Apply gravity, smoothed wind acceleration, resistance, and velocity limits
@@ -565,6 +574,42 @@
     }
   }
 
+  function drawJumpTrajectory() {
+    const p = skyPlayer;
+    if (!p.grounded) return;
+    const windMag = Math.hypot(windState.currentX, windState.currentY);
+    if (windMag < 0.08) return;
+
+    const cfg = CONFIG.player;
+    const wCfg = CONFIG.wind;
+    const windBoostY = Math.max(0, -windState.currentY) * cfg.jumpWindBoostY;
+
+    let simX = p.x + p.width / 2;
+    let simY = p.y + p.height / 2;
+    let simVx = p.vx + windState.currentX * cfg.jumpWindImpulseX;
+    let simVy = -(cfg.jumpForce + windBoostY);
+    const stepDt = 0.045;
+
+    ctx.save();
+    for (let i = 1; i <= 9; i++) {
+      simVx += windState.currentX * wCfg.horizontalAccel * stepDt;
+      simVx = Math.max(-wCfg.maxWindSpeedX, Math.min(wCfg.maxWindSpeedX, simVx));
+      const g = simVy > 0 ? CONFIG.gravity * CONFIG.fallGravityMultiplier : CONFIG.gravity;
+      simVy += (g + windState.currentY * wCfg.upwardAccel) * stepDt;
+      simVy = Math.max(-wCfg.maxUpwardSpeed, Math.min(CONFIG.maxFallSpeed, simVy));
+      simX += simVx * stepDt;
+      simY += simVy * stepDt;
+
+      if (simY > ground.y) break;
+      ctx.globalAlpha = (1 - i / 10) * 0.65;
+      ctx.fillStyle = WIND_DIRECTIONS[windState.direction].color;
+      ctx.beginPath();
+      ctx.arc(simX, simY, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawPlayer() {
     const p = skyPlayer;
     const pivotX = p.x + p.width / 2;
@@ -665,6 +710,7 @@
     drawWindParticles();
     drawPlatforms();
     drawGround();
+    drawJumpTrajectory();
     drawPlayer();
     drawHUD();
   }
