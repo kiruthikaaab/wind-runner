@@ -676,6 +676,7 @@
   const btnBackFromLevels = document.getElementById('btnBackFromLevels');
   const btnBackFromInstructions = document.getElementById('btnBackFromInstructions');
   const btnPause = document.getElementById('btnPause');
+  const btnHudSound = document.getElementById('btnHudSound');
   const pauseOverlay = document.getElementById('pauseOverlay');
   const btnResume = document.getElementById('btnResume');
   const btnPauseRestart = document.getElementById('btnPauseRestart');
@@ -693,25 +694,67 @@
 
   let soundEnabled = true;
   let audioCtx = null;
+  let musicTimer = null;
+  let musicStep = 0;
+
+  const MUSIC_NOTES = [523.25, 659.25, 783.99, 659.25, 493.88, 587.33, 659.25, 392.0];
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function startMusic() {
+    if (musicTimer || !soundEnabled) return;
+    musicTimer = setInterval(() => {
+      if (!soundEnabled || isPaused || scoreState.gameOver || scoreState.levelComplete) return;
+      if (menuOverlay && !menuOverlay.classList.contains('hidden')) return;
+      const note = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+      musicStep += 1;
+      playTone(note, 0.34, 'sine', 0.025);
+    }, 380);
+  }
+
+  function stopMusic() {
+    if (musicTimer) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    updateSoundButton();
+    if (soundEnabled) {
+      ensureAudio();
+      playTone(520, 0.08, 'sine', 0.08);
+      startMusic();
+    } else {
+      stopMusic();
+    }
+  }
 
   function playTone(freq, duration = 0.08, type = 'sine', gain = 0.08) {
     if (!soundEnabled) return;
     try {
-      if (!audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (AudioContext) audioCtx = new AudioContext();
-      }
-      if (!audioCtx) return;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
+      const ctxAudio = ensureAudio();
+      if (!ctxAudio) return;
+      const osc = ctxAudio.createOscillator();
+      const g = ctxAudio.createGain();
       osc.type = type;
       osc.frequency.value = freq;
-      g.gain.setValueAtTime(gain, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      g.gain.setValueAtTime(gain, ctxAudio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + duration);
       osc.connect(g);
-      g.connect(audioCtx.destination);
+      g.connect(ctxAudio.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + duration);
+      osc.stop(ctxAudio.currentTime + duration);
     } catch (_) {
       // Ignore audio autoplay restrictions
     }
@@ -720,6 +763,9 @@
   function updateSoundButton() {
     if (btnSoundToggle) {
       btnSoundToggle.textContent = soundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+    }
+    if (btnHudSound) {
+      btnHudSound.textContent = soundEnabled ? '🔊' : '🔇';
     }
   }
 
@@ -893,6 +939,7 @@
     setWindDirection('neutral');
     hideOverlays();
     renderLevelBar();
+    startMusic();
   }
 
   function setWindDirection(dir) {
@@ -902,6 +949,9 @@
     windState.targetY = WIND_DIRECTIONS[dir].ay;
     for (const btn of windButtons) {
       btn.classList.toggle('active', btn.dataset.wind === dir);
+    }
+    if (dir !== 'neutral') {
+      playTone(dir === 'up' ? 440 : 300, 0.12, 'triangle', 0.045);
     }
   }
 
@@ -1017,10 +1067,12 @@
       btnBackFromInstructions.addEventListener('click', () => showMenuPanel('main'));
     }
     if (btnSoundToggle) {
-      btnSoundToggle.addEventListener('click', () => {
-        soundEnabled = !soundEnabled;
-        updateSoundButton();
-        if (soundEnabled) playTone(520, 0.08, 'sine', 0.08);
+      btnSoundToggle.addEventListener('click', toggleSound);
+    }
+    if (btnHudSound) {
+      btnHudSound.addEventListener('click', () => {
+        toggleSound();
+        canvas.focus();
       });
     }
     if (btnPause) {
@@ -1237,6 +1289,8 @@
       p.jumpBufferTimer = 0;
       p.scaleX = 0.82;
       p.scaleY = 1.22;
+      playTone(320, 0.09, 'sine', 0.06);
+      setTimeout(() => playTone(510, 0.09, 'sine', 0.05), 40);
     }
 
     // Variable jump height: releasing jump early cuts upward velocity
@@ -1299,6 +1353,7 @@
     if (!wasGrounded && p.grounded) {
       p.scaleX = 1.22;
       p.scaleY = 0.78;
+      playTone(135, 0.07, 'triangle', 0.05);
     }
 
     // Ease squash & stretch back to normal & tick invulnerability
@@ -1423,8 +1478,11 @@
         scoreState.score += item.value;
         if (item.type === 'star') {
           scoreState.stars += 1;
+          playTone(660, 0.1, 'triangle', 0.07);
         } else {
           scoreState.crystals += 1;
+          playTone(784, 0.1, 'triangle', 0.07);
+          setTimeout(() => playTone(1046, 0.14, 'sine', 0.06), 60);
         }
 
         const color = item.type === 'star' ? '#facc15' : '#34d399';
