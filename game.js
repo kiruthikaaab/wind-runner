@@ -53,7 +53,7 @@
   };
 
   // =========================================================================
-  // 2. Game State & World Entities
+  // 2. Game State, Level Definitions & World Entities
   // =========================================================================
   const keys = {
     left: false,
@@ -69,56 +69,163 @@
     height: CONFIG.groundHeight,
   };
 
-  // Level 1: Wind Basics — wide platforms, slow moving paths & finish platform
-  const platforms = [
-    // Wide static starter & learning platforms
-    { type: 'static', x: 70, y: 405, width: 210, height: 22, dx: 0, dy: 0 },
-    { type: 'static', x: 355, y: 365, width: 215, height: 22, dx: 0, dy: 0 },
-    // Slow horizontal moving platform
+  const LEVELS = [
     {
-      type: 'moving',
-      x: 590,
-      y: 315,
-      width: 175,
-      height: 22,
-      speed: 58,
-      path: [
-        { x: 560, y: 315 },
-        { x: 720, y: 315 },
+      name: 'Level 1 · Wind Basics',
+      startX: 100,
+      startY: 340,
+      hasHazardGround: false,
+      createPlatforms: () => [
+        { type: 'static', x: 70, y: 405, width: 210, height: 22, dx: 0, dy: 0 },
+        { type: 'static', x: 355, y: 365, width: 215, height: 22, dx: 0, dy: 0 },
+        {
+          type: 'moving',
+          x: 590,
+          y: 315,
+          width: 175,
+          height: 22,
+          speed: 58,
+          path: [
+            { x: 560, y: 315 },
+            { x: 720, y: 315 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 590,
+          prevY: 315,
+        },
+        {
+          type: 'moving',
+          x: 310,
+          y: 255,
+          width: 185,
+          height: 22,
+          speed: 52,
+          path: [
+            { x: 310, y: 270 },
+            { x: 310, y: 185 },
+          ],
+          targetIndex: 0,
+          dx: 0,
+          dy: 0,
+          prevX: 310,
+          prevY: 255,
+        },
+        { type: 'finish', x: 735, y: 175, width: 175, height: 24, dx: 0, dy: 0 },
       ],
-      targetIndex: 1,
-      dx: 0,
-      dy: 0,
-      prevX: 590,
-      prevY: 315,
+      tutorialSigns: [
+        { x: 175, y: 360, text: 'Try Right Wind [3] →' },
+        { x: 650, y: 270, text: 'Ride or Upward Wind [4] ↑' },
+        { x: 402, y: 145, text: '← Reach Finish [3] →' },
+      ],
+      createCheckpoints: () => [],
+      windZones: [],
+      createCollectibles: () => [
+        { id: 'l1-s1', type: 'star', x: 175, y: 368, radius: 13, value: 10, collected: false, phase: 0.0 },
+        { id: 'l1-s2', type: 'star', x: 420, y: 325, radius: 13, value: 10, collected: false, phase: 1.1 },
+        { id: 'l1-s3', type: 'star', x: 510, y: 325, radius: 13, value: 10, collected: false, phase: 2.0 },
+        { id: 'l1-s4', type: 'star', x: 675, y: 270, radius: 13, value: 10, collected: false, phase: 3.1 },
+        { id: 'l1-s5', type: 'star', x: 402, y: 135, radius: 13, value: 10, collected: false, phase: 4.2 },
+        { id: 'l1-c1', type: 'crystal', x: 465, y: 290, radius: 15, value: 25, collected: false, phase: 0.6 },
+        { id: 'l1-c2', type: 'crystal', x: 245, y: 220, radius: 15, value: 25, collected: false, phase: 2.3 },
+        { id: 'l1-c3', type: 'crystal', x: 822, y: 132, radius: 15, value: 25, collected: false, phase: 3.9 },
+      ],
     },
-    // Slow vertical moving platform (assisted by upward wind)
     {
-      type: 'moving',
-      x: 310,
-      y: 255,
-      width: 185,
-      height: 22,
-      speed: 52,
-      path: [
-        { x: 310, y: 270 },
-        { x: 310, y: 185 },
+      name: 'Level 2 · Wind Challenge',
+      startX: 52,
+      startY: 350,
+      hasHazardGround: false,
+      createPlatforms: () => [
+        // Narrow static start & checkpoint platforms
+        { type: 'static', x: 30, y: 405, width: 96, height: 20, dx: 0, dy: 0 },
+        { type: 'static', x: 410, y: 340, width: 108, height: 20, dx: 0, dy: 0 },
+        // Faster horizontal & vertical moving narrow platforms
+        {
+          type: 'moving',
+          x: 180,
+          y: 375,
+          width: 92,
+          height: 20,
+          speed: 120,
+          path: [
+            { x: 155, y: 375 },
+            { x: 300, y: 375 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 180,
+          prevY: 375,
+        },
+        {
+          type: 'moving',
+          x: 560,
+          y: 320,
+          width: 88,
+          height: 20,
+          speed: 130,
+          path: [
+            { x: 560, y: 345 },
+            { x: 560, y: 195 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 560,
+          prevY: 320,
+        },
+        {
+          type: 'moving',
+          x: 685,
+          y: 235,
+          width: 86,
+          height: 20,
+          speed: 140,
+          path: [
+            { x: 660, y: 265 },
+            { x: 750, y: 175 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 685,
+          prevY: 235,
+        },
+        // Narrow finish platform
+        { type: 'finish', x: 825, y: 175, width: 110, height: 22, dx: 0, dy: 0 },
       ],
-      targetIndex: 0,
-      dx: 0,
-      dy: 0,
-      prevX: 310,
-      prevY: 255,
+      tutorialSigns: [
+        { x: 464, y: 280, text: 'Checkpoint!' },
+      ],
+      createCheckpoints: () => [
+        { id: 'cp1', x: 464, y: 340, active: false },
+      ],
+      // Competing wind zones (push opposite/perpendicular to player wind)
+      windZones: [
+        { x: 165, y: 190, width: 185, height: 250, fx: -360, fy: 0, label: '← GUST' },
+        { x: 550, y: 100, width: 160, height: 270, fx: 0, fy: 620, label: '↓ DOWNDRAFT' },
+      ],
+      createCollectibles: () => [
+        { id: 'l2-s1', type: 'star', x: 245, y: 330, radius: 12, value: 10, collected: false, phase: 0.2 },
+        { id: 'l2-s2', type: 'star', x: 350, y: 300, radius: 12, value: 10, collected: false, phase: 1.0 },
+        { id: 'l2-s3', type: 'star', x: 464, y: 302, radius: 12, value: 10, collected: false, phase: 1.8 },
+        { id: 'l2-s4', type: 'star', x: 604, y: 210, radius: 12, value: 10, collected: false, phase: 2.7 },
+        { id: 'l2-s5', type: 'star', x: 755, y: 145, radius: 12, value: 10, collected: false, phase: 3.5 },
+        { id: 'l2-c1', type: 'crystal', x: 265, y: 250, radius: 14, value: 25, collected: false, phase: 0.8 },
+        { id: 'l2-c2', type: 'crystal', x: 604, y: 135, radius: 14, value: 25, collected: false, phase: 2.4 },
+        { id: 'l2-c3', type: 'crystal', x: 880, y: 132, radius: 14, value: 25, collected: false, phase: 4.0 },
+      ],
     },
-    // Finish platform (goal gate)
-    { type: 'finish', x: 735, y: 175, width: 175, height: 24, dx: 0, dy: 0 },
   ];
 
-  const tutorialSigns = [
-    { x: 175, y: 360, text: 'Try Right Wind [3] →' },
-    { x: 650, y: 270, text: 'Ride or Upward Wind [4] ↑' },
-    { x: 402, y: 145, text: '← Reach Finish [3] →' },
-  ];
+  let currentLevelIndex = 0;
+  let platforms = [];
+  let tutorialSigns = [];
+  let checkpoints = [];
+  let windZones = [];
+  let respawnPos = { x: CONFIG.player.startX, y: CONFIG.player.startY };
 
   const clouds = [
     { x: 110, y: 90, radius: 28, speed: 14 },
@@ -157,7 +264,7 @@
   const playerTrail = [];
   let effectTime = 0;
 
-  const collectibles = createCollectibles();
+  const collectibles = [];
   const collectEffects = [];
 
   const scoreState = {
@@ -172,19 +279,29 @@
 
   let lastTime = 0;
 
-  function createCollectibles() {
-    return [
-      // Stars (10 pts)
-      { id: 's1', type: 'star', x: 175, y: 368, radius: 13, value: 10, collected: false, phase: 0.0 },
-      { id: 's2', type: 'star', x: 420, y: 325, radius: 13, value: 10, collected: false, phase: 1.1 },
-      { id: 's3', type: 'star', x: 510, y: 325, radius: 13, value: 10, collected: false, phase: 2.0 },
-      { id: 's4', type: 'star', x: 675, y: 270, radius: 13, value: 10, collected: false, phase: 3.1 },
-      { id: 's5', type: 'star', x: 402, y: 135, radius: 13, value: 10, collected: false, phase: 4.2 },
-      // Wind Crystals (25 pts)
-      { id: 'c1', type: 'crystal', x: 465, y: 290, radius: 15, value: 25, collected: false, phase: 0.6 },
-      { id: 'c2', type: 'crystal', x: 245, y: 220, radius: 15, value: 25, collected: false, phase: 2.3 },
-      { id: 'c3', type: 'crystal', x: 822, y: 132, radius: 15, value: 25, collected: false, phase: 3.9 },
-    ];
+  function loadLevel(index) {
+    currentLevelIndex = (index + LEVELS.length) % LEVELS.length;
+    const lvl = LEVELS[currentLevelIndex];
+    platforms = lvl.createPlatforms();
+    tutorialSigns = lvl.tutorialSigns;
+    checkpoints = lvl.createCheckpoints();
+    windZones = lvl.windZones;
+    respawnPos = { x: lvl.startX, y: lvl.startY };
+
+    const fresh = lvl.createCollectibles();
+    collectibles.length = 0;
+    collectibles.push(...fresh);
+
+    playerTrail.length = 0;
+    collectEffects.length = 0;
+    scoreState.score = 0;
+    scoreState.stars = 0;
+    scoreState.crystals = 0;
+    scoreState.elapsedTime = 0;
+    scoreState.levelComplete = false;
+
+    Object.assign(skyPlayer, createPlayer(), { x: lvl.startX, y: lvl.startY });
+    setWindDirection('neutral');
   }
 
   function setWindDirection(dir) {
@@ -217,18 +334,12 @@
   }
 
   function resetGame() {
-    Object.assign(skyPlayer, createPlayer());
+    loadLevel(currentLevelIndex);
+  }
+
+  function respawnAtCheckpoint() {
+    Object.assign(skyPlayer, createPlayer(), { x: respawnPos.x, y: respawnPos.y });
     playerTrail.length = 0;
-    collectEffects.length = 0;
-    scoreState.score = 0;
-    scoreState.stars = 0;
-    scoreState.crystals = 0;
-    scoreState.elapsedTime = 0;
-    scoreState.levelComplete = false;
-    const fresh = createCollectibles();
-    collectibles.length = 0;
-    collectibles.push(...fresh);
-    setWindDirection('neutral');
   }
 
   // =========================================================================
@@ -246,6 +357,11 @@
         keys.jump = true;
       }
       if (code === 'KeyR') resetGame();
+      if (code === 'KeyC') respawnAtCheckpoint();
+      if (code === 'KeyN' && scoreState.levelComplete) loadLevel(currentLevelIndex + 1);
+      if (code === 'Enter' && scoreState.levelComplete) loadLevel(currentLevelIndex + 1);
+      if (code === 'BracketRight') loadLevel(currentLevelIndex + 1);
+      if (code === 'BracketLeft') loadLevel(currentLevelIndex - 1);
       if (code === 'Digit1') setWindDirection('left');
       if (code === 'Digit2') setWindDirection('neutral');
       if (code === 'Digit3') setWindDirection('right');
@@ -428,11 +544,21 @@
       p.vy *= Math.pow(cutFactor, dt * 15);
     }
 
-    // 3. Apply gravity, smoothed wind acceleration, resistance, and velocity limits
+    // 3. Apply gravity, smoothed wind acceleration, competing wind zones, resistance & limits
     const wCfg = CONFIG.wind;
     const groundScale = p.grounded ? wCfg.groundFactor : 1;
-    const windAccelX = windState.currentX * wCfg.horizontalAccel * groundScale;
-    const windAccelY = windState.currentY * wCfg.upwardAccel;
+    let windAccelX = windState.currentX * wCfg.horizontalAccel * groundScale;
+    let windAccelY = windState.currentY * wCfg.upwardAccel;
+
+    // Competing wind zones (e.g. Level 2 gusts & downdrafts)
+    const pCx = p.x + p.width / 2;
+    const pCy = p.y + p.height / 2;
+    for (const z of windZones) {
+      if (pCx >= z.x && pCx <= z.x + z.width && pCy >= z.y && pCy <= z.y + z.height) {
+        windAccelX += z.fx * groundScale;
+        windAccelY += z.fy;
+      }
+    }
 
     // Wind acceleration
     p.vx += windAccelX * dt;
@@ -596,6 +722,24 @@
       collectEffects[i].life -= dt;
       if (collectEffects[i].life <= 0) collectEffects.splice(i, 1);
     }
+
+    // Activate checkpoints when touched
+    for (const cp of checkpoints) {
+      if (cp.active) continue;
+      const dist = Math.hypot(pCenterX - cp.x, pCenterY - (cp.y - 24));
+      if (dist <= 36) {
+        cp.active = true;
+        respawnPos = { x: cp.x - skyPlayer.width / 2, y: cp.y - skyPlayer.height };
+        collectEffects.push({
+          x: cp.x,
+          y: cp.y - 34,
+          color: '#34d399',
+          text: 'CHECKPOINT',
+          life: 0.9,
+          maxLife: 0.9,
+        });
+      }
+    }
   }
 
   function update(dt) {
@@ -648,6 +792,44 @@
     // Highlight edge
     ctx.fillStyle = '#4ade80';
     ctx.fillRect(ground.x, ground.y, ground.width, 5);
+  }
+
+  function drawWindZones() {
+    for (const z of windZones) {
+      const isDown = z.fy > 0;
+      ctx.save();
+      ctx.fillStyle = isDown ? 'rgba(244, 63, 94, 0.14)' : 'rgba(168, 85, 247, 0.14)';
+      ctx.strokeStyle = isDown ? 'rgba(244, 63, 94, 0.45)' : 'rgba(168, 85, 247, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.roundRect(z.x, z.y, z.width, z.height, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = isDown ? '#fecdd3' : '#e9d5ff';
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(z.label, z.x + z.width / 2, z.y + 20);
+      ctx.restore();
+    }
+  }
+
+  function drawCheckpoints() {
+    for (const cp of checkpoints) {
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(cp.x - 2, cp.y - 46, 4, 46);
+      ctx.fillStyle = cp.active ? '#34d399' : '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(cp.x + 2, cp.y - 46);
+      ctx.lineTo(cp.x + 24, cp.y - 36);
+      ctx.lineTo(cp.x + 2, cp.y - 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawPlatforms() {
@@ -1086,8 +1268,10 @@
 
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+      const nextHint =
+        currentLevelIndex < LEVELS.length - 1 ? 'N/Enter: Next Level' : 'R: Replay';
       ctx.fillText(
-        `Time: ${formatTime(scoreState.elapsedTime)} · Score: ${scoreState.score} · Press R to replay`,
+        `Time: ${formatTime(scoreState.elapsedTime)} · Score: ${scoreState.score} · ${nextHint}`,
         CONFIG.width / 2,
         by + 52
       );
@@ -1099,8 +1283,10 @@
     ctx.clearRect(0, 0, CONFIG.width, CONFIG.height);
     drawBackground();
     drawClouds();
+    drawWindZones();
     drawWindParticles();
     drawPlatforms();
+    drawCheckpoints();
     drawGround();
     drawCollectibles();
     drawJumpTrajectory();
@@ -1123,6 +1309,7 @@
   }
 
   function init() {
+    loadLevel(0);
     setupInput();
     requestAnimationFrame(gameLoop);
   }
