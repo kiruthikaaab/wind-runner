@@ -69,64 +69,55 @@
     height: CONFIG.groundHeight,
   };
 
-  // Static & moving platforms with predefined movement paths
+  // Level 1: Wind Basics — wide platforms, slow moving paths & finish platform
   const platforms = [
-    // Static platforms
-    { type: 'static', x: 140, y: 390, width: 155, height: 22, dx: 0, dy: 0 },
-    { type: 'static', x: 750, y: 390, width: 150, height: 22, dx: 0, dy: 0 },
-    { type: 'static', x: 380, y: 170, width: 150, height: 22, dx: 0, dy: 0 },
-    // Moving platforms (predefined waypoint paths)
+    // Wide static starter & learning platforms
+    { type: 'static', x: 70, y: 405, width: 210, height: 22, dx: 0, dy: 0 },
+    { type: 'static', x: 355, y: 365, width: 215, height: 22, dx: 0, dy: 0 },
+    // Slow horizontal moving platform
     {
       type: 'moving',
-      x: 360,
-      y: 325,
-      width: 145,
+      x: 590,
+      y: 315,
+      width: 175,
       height: 22,
-      speed: 95,
+      speed: 58,
       path: [
-        { x: 330, y: 325 },
-        { x: 560, y: 325 },
+        { x: 560, y: 315 },
+        { x: 720, y: 315 },
       ],
       targetIndex: 1,
       dx: 0,
       dy: 0,
-      prevX: 360,
-      prevY: 325,
+      prevX: 590,
+      prevY: 315,
     },
+    // Slow vertical moving platform (assisted by upward wind)
     {
       type: 'moving',
-      x: 650,
-      y: 295,
-      width: 135,
+      x: 310,
+      y: 255,
+      width: 185,
       height: 22,
-      speed: 75,
+      speed: 52,
       path: [
-        { x: 650, y: 200 },
-        { x: 650, y: 335 },
+        { x: 310, y: 270 },
+        { x: 310, y: 185 },
       ],
       targetIndex: 0,
       dx: 0,
       dy: 0,
-      prevX: 650,
-      prevY: 295,
-    },
-    {
-      type: 'moving',
-      x: 110,
-      y: 255,
-      width: 130,
-      height: 22,
-      speed: 80,
-      path: [
-        { x: 90, y: 280 },
-        { x: 220, y: 190 },
-      ],
-      targetIndex: 1,
-      dx: 0,
-      dy: 0,
-      prevX: 110,
+      prevX: 310,
       prevY: 255,
     },
+    // Finish platform (goal gate)
+    { type: 'finish', x: 735, y: 175, width: 175, height: 24, dx: 0, dy: 0 },
+  ];
+
+  const tutorialSigns = [
+    { x: 175, y: 360, text: 'Try Right Wind [3] →' },
+    { x: 650, y: 270, text: 'Ride or Upward Wind [4] ↑' },
+    { x: 402, y: 145, text: '← Reach Finish [3] →' },
   ];
 
   const clouds = [
@@ -184,15 +175,15 @@
   function createCollectibles() {
     return [
       // Stars (10 pts)
-      { id: 's1', type: 'star', x: 215, y: 345, radius: 13, value: 10, collected: false, phase: 0.0 },
-      { id: 's2', type: 'star', x: 455, y: 270, radius: 13, value: 10, collected: false, phase: 1.2 },
-      { id: 's3', type: 'star', x: 825, y: 345, radius: 13, value: 10, collected: false, phase: 2.1 },
-      { id: 's4', type: 'star', x: 455, y: 125, radius: 13, value: 10, collected: false, phase: 3.4 },
-      { id: 's5', type: 'star', x: 285, y: 425, radius: 13, value: 10, collected: false, phase: 4.5 },
+      { id: 's1', type: 'star', x: 175, y: 368, radius: 13, value: 10, collected: false, phase: 0.0 },
+      { id: 's2', type: 'star', x: 420, y: 325, radius: 13, value: 10, collected: false, phase: 1.1 },
+      { id: 's3', type: 'star', x: 510, y: 325, radius: 13, value: 10, collected: false, phase: 2.0 },
+      { id: 's4', type: 'star', x: 675, y: 270, radius: 13, value: 10, collected: false, phase: 3.1 },
+      { id: 's5', type: 'star', x: 402, y: 135, radius: 13, value: 10, collected: false, phase: 4.2 },
       // Wind Crystals (25 pts)
-      { id: 'c1', type: 'crystal', x: 165, y: 175, radius: 15, value: 25, collected: false, phase: 0.7 },
-      { id: 'c2', type: 'crystal', x: 718, y: 155, radius: 15, value: 25, collected: false, phase: 2.5 },
-      { id: 'c3', type: 'crystal', x: 560, y: 225, radius: 15, value: 25, collected: false, phase: 4.0 },
+      { id: 'c1', type: 'crystal', x: 465, y: 290, radius: 15, value: 25, collected: false, phase: 0.6 },
+      { id: 'c2', type: 'crystal', x: 245, y: 220, radius: 15, value: 25, collected: false, phase: 2.3 },
+      { id: 'c3', type: 'crystal', x: 822, y: 132, radius: 15, value: 25, collected: false, phase: 3.9 },
     ];
   }
 
@@ -518,6 +509,9 @@
         skyPlayer.vy = 0;
         skyPlayer.grounded = true;
         skyPlayer.standingPlatform = platform;
+        if (platform.type === 'finish' && !scoreState.levelComplete) {
+          scoreState.levelComplete = true;
+        }
         break;
       }
     }
@@ -686,6 +680,7 @@
 
     for (const p of platforms) {
       const isMoving = p.type === 'moving';
+      const isFinish = p.type === 'finish';
 
       // Platform shadow
       ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
@@ -694,17 +689,51 @@
       ctx.fill();
 
       // Platform body
-      ctx.fillStyle = isMoving ? '#d97706' : '#0284c7';
+      ctx.fillStyle = isFinish ? '#059669' : isMoving ? '#d97706' : '#0284c7';
       ctx.beginPath();
       ctx.roundRect(p.x, p.y, p.width, p.height, 8);
       ctx.fill();
 
       // Platform top highlight
-      ctx.fillStyle = isMoving ? '#fcd34d' : '#7dd3fc';
+      ctx.fillStyle = isFinish ? '#6ee7b7' : isMoving ? '#fcd34d' : '#7dd3fc';
       ctx.beginPath();
       ctx.roundRect(p.x + 4, p.y + 3, p.width - 8, 6, 4);
       ctx.fill();
+
+      // Finish platform flag/banner
+      if (isFinish) {
+        const flagX = p.x + p.width - 28;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(flagX, p.y - 44, 4, 44);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(flagX + 4, p.y - 44);
+        ctx.lineTo(flagX + 28, p.y - 34);
+        ctx.lineTo(flagX + 4, p.y - 24);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+        ctx.fillText('FINISH', p.x + 16, p.y + 16);
+      }
     }
+
+    // Draw Level 1 wind tutorial signposts
+    ctx.save();
+    ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    for (const sign of tutorialSigns) {
+      const tw = ctx.measureText(sign.text).width;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(sign.x - tw / 2 - 10, sign.y - 16, tw + 20, 24, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText(sign.text, sign.x, sign.y);
+    }
+    ctx.restore();
   }
 
   function drawJumpTrajectory() {
