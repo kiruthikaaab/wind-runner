@@ -10,15 +10,23 @@
   const CONFIG = {
     width: canvas.width,
     height: canvas.height,
-    gravity: 1600,
-    maxFallSpeed: 900,
+    gravity: 1500,
+    fallGravityMultiplier: 1.45,
+    maxFallSpeed: 920,
     maxDeltaTime: 0.05,
     groundHeight: 72,
     player: {
       width: 36,
       height: 48,
-      speed: 310,
-      jumpForce: 620,
+      maxSpeed: 330,
+      groundAccel: 2600,
+      groundDecel: 2400,
+      airAccel: 1700,
+      airDecel: 550,
+      jumpForce: 610,
+      jumpCutMultiplier: 0.48,
+      coyoteTime: 0.12,
+      jumpBufferTime: 0.12,
       startX: 100,
       startY: 360,
     },
@@ -31,6 +39,7 @@
     left: false,
     right: false,
     jump: false,
+    jumpPressed: false,
   };
 
   const ground = {
@@ -69,6 +78,11 @@
       vy: 0,
       grounded: false,
       facing: 1, // 1 = right, -1 = left
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      scaleX: 1,
+      scaleY: 1,
+      state: 'idle', // idle | running | jumping | falling
     };
   }
 
@@ -87,6 +101,7 @@
       if (code === 'ArrowRight' || code === 'KeyD') keys.right = true;
       if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
         event.preventDefault();
+        if (!keys.jump) keys.jumpPressed = true;
         keys.jump = true;
       }
       if (code === 'KeyR') resetGame();
@@ -113,33 +128,91 @@
     }
   }
 
+  function moveToward(current, target, maxDelta) {
+    if (current < target) return Math.min(current + maxDelta, target);
+    if (current > target) return Math.max(current - maxDelta, target);
+    return target;
+  }
+
   function updatePlayer(dt) {
+    const p = skyPlayer;
+    const cfg = CONFIG.player;
+    const wasGrounded = p.grounded;
+
+    // 1. Horizontal smooth movement with acceleration & deceleration
     const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    skyPlayer.vx = moveDir * CONFIG.player.speed;
+    const targetVx = moveDir * cfg.maxSpeed;
+    const accel = p.grounded ? cfg.groundAccel : cfg.airAccel;
+    const decel = p.grounded ? cfg.groundDecel : cfg.airDecel;
+    const rate = moveDir !== 0 ? accel : decel;
+
+    p.vx = moveToward(p.vx, targetVx, rate * dt);
 
     if (moveDir !== 0) {
-      skyPlayer.facing = moveDir;
+      p.facing = moveDir;
     }
 
-    if (keys.jump && skyPlayer.grounded) {
-      skyPlayer.vy = -CONFIG.player.jumpForce;
-      skyPlayer.grounded = false;
+    // 2. Coyote time & jump buffering
+    if (p.grounded) {
+      p.coyoteTimer = cfg.coyoteTime;
+    } else {
+      p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
     }
 
-    // Apply gravity
-    skyPlayer.vy = Math.min(skyPlayer.vy + CONFIG.gravity * dt, CONFIG.maxFallSpeed);
+    if (keys.jumpPressed) {
+      p.jumpBufferTimer = cfg.jumpBufferTime;
+      keys.jumpPressed = false;
+    } else {
+      p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+    }
 
-    // Move horizontally
-    skyPlayer.x += skyPlayer.vx * dt;
+    if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
+      p.vy = -cfg.jumpForce;
+      p.grounded = false;
+      p.coyoteTimer = 0;
+      p.jumpBufferTimer = 0;
+      p.scaleX = 0.82;
+      p.scaleY = 1.22;
+    }
 
-    // Move vertically and resolve collisions
-    const prevBottom = skyPlayer.y + skyPlayer.height;
-    skyPlayer.y += skyPlayer.vy * dt;
-    skyPlayer.grounded = false;
+    // Variable jump height: releasing jump early cuts upward velocity
+    if (!keys.jump && p.vy < 0) {
+      p.vy *= Math.pow(cfg.jumpCutMultiplier, dt * 15);
+    }
+
+    // 3. Apply gravity (stronger while falling for snappy landings)
+    const gravity = p.vy > 0 ? CONFIG.gravity * CONFIG.fallGravityMultiplier : CONFIG.gravity;
+    p.vy = Math.min(p.vy + gravity * dt, CONFIG.maxFallSpeed);
+
+    // 4. Integrate position and resolve collisions
+    p.x += p.vx * dt;
+
+    const prevBottom = p.y + p.height;
+    p.y += p.vy * dt;
+    p.grounded = false;
 
     resolvePlatformCollisions(prevBottom);
     resolveGroundCollision();
     enforceBoundaries();
+
+    // 5. Landing squash feedback
+    if (!wasGrounded && p.grounded) {
+      p.scaleX = 1.22;
+      p.scaleY = 0.78;
+    }
+
+    // Ease squash & stretch back to normal
+    p.scaleX = moveToward(p.scaleX, 1, dt * 5.5);
+    p.scaleY = moveToward(p.scaleY, 1, dt * 5.5);
+
+    // 6. Track movement state
+    if (!p.grounded) {
+      p.state = p.vy < 0 ? 'jumping' : 'falling';
+    } else if (Math.abs(p.vx) > 10) {
+      p.state = 'running';
+    } else {
+      p.state = 'idle';
+    }
   }
 
   function resolvePlatformCollisions(prevBottom) {
@@ -263,41 +336,53 @@
 
   function drawPlayer() {
     const p = skyPlayer;
+    const pivotX = p.x + p.width / 2;
+    const pivotY = p.y + p.height;
+
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.scale(p.scaleX, p.scaleY);
+
+    const drawX = -p.width / 2;
+    const drawY = -p.height;
 
     // Flowing wind scarf behind player
     ctx.fillStyle = '#f97316';
     const scarfDir = -p.facing;
-    const scarfX = p.facing === 1 ? p.x + 4 : p.x + p.width - 4;
+    const scarfX = p.facing === 1 ? drawX + 4 : drawX + p.width - 4;
+    const scarfLift = Math.max(-8, Math.min(8, p.vy * 0.015));
     ctx.beginPath();
-    ctx.moveTo(scarfX, p.y + 18);
-    ctx.lineTo(scarfX + scarfDir * 16, p.y + 14);
-    ctx.lineTo(scarfX + scarfDir * 12, p.y + 24);
+    ctx.moveTo(scarfX, drawY + 18);
+    ctx.lineTo(scarfX + scarfDir * 16, drawY + 14 + scarfLift);
+    ctx.lineTo(scarfX + scarfDir * 12, drawY + 24 + scarfLift);
     ctx.closePath();
     ctx.fill();
 
     // Body
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
-    ctx.roundRect(p.x, p.y, p.width, p.height, 10);
+    ctx.roundRect(drawX, drawY, p.width, p.height, 10);
     ctx.fill();
 
     // Sky visor / eyes
     ctx.fillStyle = '#38bdf8';
     const eyeOffsetX = p.facing === 1 ? p.width - 14 : 6;
     ctx.beginPath();
-    ctx.roundRect(p.x + eyeOffsetX, p.y + 12, 8, 10, 3);
+    ctx.roundRect(drawX + eyeOffsetX, drawY + 12, 8, 10, 3);
     ctx.fill();
+
+    ctx.restore();
   }
 
   function drawHUD() {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.beginPath();
-    ctx.roundRect(14, 14, 190, 34, 8);
+    ctx.roundRect(14, 14, 240, 34, 8);
     ctx.fill();
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 14px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Wind Runner · Phase 1', 26, 36);
+    ctx.fillText(`Wind Runner · Phase 2 · ${skyPlayer.state}`, 26, 36);
   }
 
   function render() {
