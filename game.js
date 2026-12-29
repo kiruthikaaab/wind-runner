@@ -31,8 +31,14 @@
       startY: 360,
     },
     wind: {
-      horizontalForce: 420,
-      upwardForce: 1950,
+      horizontalAccel: 520,
+      upwardAccel: 2050,
+      groundFactor: 0.5,
+      airDrag: 1.6,
+      groundDrag: 2.2,
+      maxWindSpeedX: 460,
+      maxUpwardSpeed: 440,
+      transitionRate: 4.5,
       particleCount: 28,
     },
   };
@@ -78,6 +84,10 @@
 
   const windState = {
     direction: 'neutral',
+    currentX: 0,
+    currentY: 0,
+    targetX: 0,
+    targetY: 0,
   };
 
   const windButtons = Array.from(document.querySelectorAll('.wind-btn'));
@@ -97,6 +107,8 @@
   function setWindDirection(dir) {
     if (!WIND_DIRECTIONS[dir]) return;
     windState.direction = dir;
+    windState.targetX = WIND_DIRECTIONS[dir].ax;
+    windState.targetY = WIND_DIRECTIONS[dir].ay;
     for (const btn of windButtons) {
       btn.classList.toggle('active', btn.dataset.wind === dir);
     }
@@ -165,9 +177,15 @@
   // =========================================================================
   // 4. Update & Physics Functions
   // =========================================================================
+  function updateWind(dt) {
+    // Smoothly transition current wind vector toward target direction
+    const step = CONFIG.wind.transitionRate * dt;
+    windState.currentX = moveToward(windState.currentX, windState.targetX, step);
+    windState.currentY = moveToward(windState.currentY, windState.targetY, step);
+  }
+
   function updateClouds(dt) {
-    const wind = WIND_DIRECTIONS[windState.direction];
-    const windBoost = wind.ax * 45;
+    const windBoost = windState.currentX * 55;
     for (const cloud of clouds) {
       cloud.x += (cloud.speed + windBoost) * dt;
       if (cloud.x - cloud.radius * 2 > CONFIG.width) {
@@ -179,13 +197,13 @@
   }
 
   function updateWindParticles(dt) {
-    const wind = WIND_DIRECTIONS[windState.direction];
-    if (windState.direction === 'neutral') return;
+    const mag = Math.hypot(windState.currentX, windState.currentY);
+    if (mag < 0.04) return;
 
     const maxH = CONFIG.height - CONFIG.groundHeight;
     for (const pt of windParticles) {
-      pt.x += wind.ax * pt.speed * dt;
-      pt.y += wind.ay * pt.speed * dt;
+      pt.x += windState.currentX * pt.speed * dt;
+      pt.y += windState.currentY * pt.speed * dt;
 
       if (pt.x > CONFIG.width + pt.length) pt.x = -pt.length;
       if (pt.x < -pt.length) pt.x = CONFIG.width + pt.length;
@@ -246,19 +264,33 @@
       p.vy *= Math.pow(cfg.jumpCutMultiplier, dt * 15);
     }
 
-    // 3. Apply gravity & active wind force
-    const wind = WIND_DIRECTIONS[windState.direction];
-    const windAccelX = wind.ax * CONFIG.wind.horizontalForce * (p.grounded ? 0.55 : 1);
-    const windAccelY = wind.ay * CONFIG.wind.upwardForce;
+    // 3. Apply gravity, smoothed wind acceleration, resistance, and velocity limits
+    const wCfg = CONFIG.wind;
+    const groundScale = p.grounded ? wCfg.groundFactor : 1;
+    const windAccelX = windState.currentX * wCfg.horizontalAccel * groundScale;
+    const windAccelY = windState.currentY * wCfg.upwardAccel;
 
+    // Wind acceleration
     p.vx += windAccelX * dt;
-    p.vx = Math.max(-cfg.maxSpeed * 1.35, Math.min(cfg.maxSpeed * 1.35, p.vx));
+
+    // Wind/air resistance (prevents runaway speed while keeping input responsive)
+    const drag = p.grounded ? wCfg.groundDrag : wCfg.airDrag;
+    const hasWindX = Math.abs(windState.currentX) > 0.01;
+    if (hasWindX && Math.abs(p.vx) > cfg.maxSpeed * 0.5) {
+      p.vx -= p.vx * drag * dt * 0.45;
+    }
+
+    // Clamp horizontal velocity within predictable limits
+    p.vx = Math.max(-wCfg.maxWindSpeedX, Math.min(wCfg.maxWindSpeedX, p.vx));
 
     const gravity = p.vy > 0 ? CONFIG.gravity * CONFIG.fallGravityMultiplier : CONFIG.gravity;
-    p.vy = Math.min(p.vy + (gravity + windAccelY) * dt, CONFIG.maxFallSpeed);
-    if (windState.direction === 'up') {
-      p.vy = Math.max(p.vy, -460);
+    p.vy += (gravity + windAccelY) * dt;
+
+    // Vertical resistance & velocity limits for upward wind
+    if (windState.currentY < -0.01 && p.vy < 0) {
+      p.vy -= p.vy * wCfg.airDrag * dt * 0.35;
     }
+    p.vy = Math.max(-wCfg.maxUpwardSpeed, Math.min(CONFIG.maxFallSpeed, p.vy));
 
     // 4. Integrate position and resolve collisions
     p.x += p.vx * dt;
@@ -341,6 +373,7 @@
   }
 
   function update(dt) {
+    updateWind(dt);
     updateClouds(dt);
     updateWindParticles(dt);
     updatePlayer(dt);
@@ -452,7 +485,8 @@
   }
 
   function drawWindParticles() {
-    if (windState.direction === 'neutral') return;
+    const mag = Math.hypot(windState.currentX, windState.currentY);
+    if (mag < 0.04) return;
     const wind = WIND_DIRECTIONS[windState.direction];
 
     ctx.save();
@@ -461,10 +495,13 @@
     ctx.lineCap = 'round';
 
     for (const pt of windParticles) {
-      ctx.globalAlpha = pt.alpha;
+      ctx.globalAlpha = pt.alpha * Math.min(1, mag);
       ctx.beginPath();
       ctx.moveTo(pt.x, pt.y);
-      ctx.lineTo(pt.x - wind.ax * pt.length, pt.y - wind.ay * pt.length);
+      ctx.lineTo(
+        pt.x - windState.currentX * pt.length,
+        pt.y - windState.currentY * pt.length
+      );
       ctx.stroke();
     }
     ctx.restore();
