@@ -67,12 +67,64 @@
     height: CONFIG.groundHeight,
   };
 
+  // Static & moving platforms with predefined movement paths
   const platforms = [
-    { x: 180, y: 380, width: 170, height: 22 },
-    { x: 420, y: 310, width: 180, height: 22 },
-    { x: 670, y: 245, width: 170, height: 22 },
-    { x: 300, y: 205, width: 150, height: 22 },
-    { x: 740, y: 390, width: 150, height: 22 },
+    // Static platforms
+    { type: 'static', x: 140, y: 390, width: 155, height: 22, dx: 0, dy: 0 },
+    { type: 'static', x: 750, y: 390, width: 150, height: 22, dx: 0, dy: 0 },
+    { type: 'static', x: 380, y: 170, width: 150, height: 22, dx: 0, dy: 0 },
+    // Moving platforms (predefined waypoint paths)
+    {
+      type: 'moving',
+      x: 360,
+      y: 325,
+      width: 145,
+      height: 22,
+      speed: 95,
+      path: [
+        { x: 330, y: 325 },
+        { x: 560, y: 325 },
+      ],
+      targetIndex: 1,
+      dx: 0,
+      dy: 0,
+      prevX: 360,
+      prevY: 325,
+    },
+    {
+      type: 'moving',
+      x: 650,
+      y: 295,
+      width: 135,
+      height: 22,
+      speed: 75,
+      path: [
+        { x: 650, y: 200 },
+        { x: 650, y: 335 },
+      ],
+      targetIndex: 0,
+      dx: 0,
+      dy: 0,
+      prevX: 650,
+      prevY: 295,
+    },
+    {
+      type: 'moving',
+      x: 110,
+      y: 255,
+      width: 130,
+      height: 22,
+      speed: 80,
+      path: [
+        { x: 90, y: 280 },
+        { x: 220, y: 190 },
+      ],
+      targetIndex: 1,
+      dx: 0,
+      dy: 0,
+      prevX: 110,
+      prevY: 255,
+    },
   ];
 
   const clouds = [
@@ -123,6 +175,7 @@
       vx: 0,
       vy: 0,
       grounded: false,
+      standingPlatform: null,
       facing: 1, // 1 = right, -1 = left
       coyoteTimer: 0,
       jumpBufferTimer: 0,
@@ -218,10 +271,45 @@
     return target;
   }
 
+  function updatePlatforms(dt) {
+    for (const p of platforms) {
+      p.prevX = p.x;
+      p.prevY = p.y;
+      p.dx = 0;
+      p.dy = 0;
+
+      if (p.type !== 'moving' || !p.path || p.path.length < 2) continue;
+
+      const target = p.path[p.targetIndex];
+      const toX = target.x - p.x;
+      const toY = target.y - p.y;
+      const dist = Math.hypot(toX, toY);
+      const step = p.speed * dt;
+
+      if (dist <= step) {
+        p.x = target.x;
+        p.y = target.y;
+        p.targetIndex = (p.targetIndex + 1) % p.path.length;
+      } else {
+        p.x += (toX / dist) * step;
+        p.y += (toY / dist) * step;
+      }
+
+      p.dx = p.x - p.prevX;
+      p.dy = p.y - p.prevY;
+    }
+  }
+
   function updatePlayer(dt) {
     const p = skyPlayer;
     const cfg = CONFIG.player;
     const wasGrounded = p.grounded;
+
+    // Carry player smoothly with any moving platform they were standing on
+    if (p.standingPlatform) {
+      p.x += p.standingPlatform.dx;
+      p.y += p.standingPlatform.dy;
+    }
 
     // 1. Horizontal smooth movement with acceleration & deceleration
     const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -298,6 +386,7 @@
     const prevBottom = p.y + p.height;
     p.y += p.vy * dt;
     p.grounded = false;
+    p.standingPlatform = null;
 
     resolvePlatformCollisions(prevBottom);
     resolveGroundCollision();
@@ -329,15 +418,17 @@
         skyPlayer.x + skyPlayer.width > platform.x &&
         skyPlayer.x < platform.x + platform.width;
 
+      const prevTop = platform.prevY !== undefined ? platform.prevY : platform.y;
       const crossingTop =
         skyPlayer.vy >= 0 &&
-        prevBottom <= platform.y + 6 &&
+        prevBottom <= prevTop + 8 &&
         skyPlayer.y + skyPlayer.height >= platform.y;
 
       if (overlapsX && crossingTop) {
         skyPlayer.y = platform.y - skyPlayer.height;
         skyPlayer.vy = 0;
         skyPlayer.grounded = true;
+        skyPlayer.standingPlatform = platform;
       }
     }
   }
@@ -376,6 +467,7 @@
     updateWind(dt);
     updateClouds(dt);
     updateWindParticles(dt);
+    updatePlatforms(dt);
     updatePlayer(dt);
   }
 
@@ -423,7 +515,36 @@
   }
 
   function drawPlatforms() {
+    // Draw predefined path guides behind moving platforms
     for (const p of platforms) {
+      if (p.type !== 'moving' || !p.path || p.path.length < 2) continue;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      const halfW = p.width / 2;
+      const halfH = p.height / 2;
+      ctx.moveTo(p.path[0].x + halfW, p.path[0].y + halfH);
+      for (let i = 1; i < p.path.length; i++) {
+        ctx.lineTo(p.path[i].x + halfW, p.path[i].y + halfH);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Endpoint dots
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.7)';
+      for (const pt of p.path) {
+        ctx.beginPath();
+        ctx.arc(pt.x + halfW, pt.y + halfH, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    for (const p of platforms) {
+      const isMoving = p.type === 'moving';
+
       // Platform shadow
       ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
       ctx.beginPath();
@@ -431,13 +552,13 @@
       ctx.fill();
 
       // Platform body
-      ctx.fillStyle = '#0284c7';
+      ctx.fillStyle = isMoving ? '#d97706' : '#0284c7';
       ctx.beginPath();
       ctx.roundRect(p.x, p.y, p.width, p.height, 8);
       ctx.fill();
 
       // Platform top highlight
-      ctx.fillStyle = '#7dd3fc';
+      ctx.fillStyle = isMoving ? '#fcd34d' : '#7dd3fc';
       ctx.beginPath();
       ctx.roundRect(p.x + 4, p.y + 3, p.width - 8, 6, 4);
       ctx.fill();
