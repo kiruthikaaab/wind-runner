@@ -11,6 +11,19 @@
     <div id="levelBar" class="level-bar" role="group" aria-label="Level selector"></div>
     <div class="canvas-wrap">
       <canvas id="gameCanvas" width="960" height="540" aria-label="Wind Runner game canvas"></canvas>
+      <button id="btnPause" type="button" class="pause-btn" aria-label="Pause game" title="Pause (P / Esc)">⏸</button>
+
+      <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+        <div class="modal-card">
+          <h2 id="pauseTitle">Paused</h2>
+          <p class="modal-subtitle">Press P or Esc to resume.</p>
+          <div class="modal-actions menu-stack">
+            <button id="btnResume" type="button" class="btn-primary">▶ Resume</button>
+            <button id="btnPauseRestart" type="button" class="btn-secondary">↻ Restart Level</button>
+            <button id="btnPauseMenu" type="button" class="btn-secondary">Main Menu</button>
+          </div>
+        </div>
+      </div>
 
       <div id="completeOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
         <div class="modal-card">
