@@ -1097,6 +1097,38 @@
       btnPauseMenu.addEventListener('click', () => showMainMenu());
     }
 
+    // Mobile / touch controls
+    const bindHoldButton = (id, onDown, onUp) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        onDown();
+      });
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointerleave', onUp);
+      el.addEventListener('pointercancel', onUp);
+    };
+
+    bindHoldButton(
+      'touchLeft',
+      () => { keys.left = true; },
+      () => { keys.left = false; }
+    );
+    bindHoldButton(
+      'touchRight',
+      () => { keys.right = true; },
+      () => { keys.right = false; }
+    );
+    bindHoldButton(
+      'touchJump',
+      () => {
+        if (!keys.jump) keys.jumpPressed = true;
+        keys.jump = true;
+      },
+      () => { keys.jump = false; }
+    );
+
     window.addEventListener('keyup', (event) => {
       const code = event.code;
 
