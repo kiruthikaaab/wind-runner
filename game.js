@@ -148,7 +148,7 @@
           y: 375,
           width: 92,
           height: 20,
-          speed: 120,
+          speed: 108,
           path: [
             { x: 155, y: 375 },
             { x: 300, y: 375 },
@@ -165,7 +165,7 @@
           y: 320,
           width: 88,
           height: 20,
-          speed: 130,
+          speed: 112,
           path: [
             { x: 560, y: 345 },
             { x: 560, y: 195 },
@@ -182,7 +182,7 @@
           y: 235,
           width: 86,
           height: 20,
-          speed: 140,
+          speed: 118,
           path: [
             { x: 660, y: 265 },
             { x: 750, y: 175 },
@@ -321,9 +321,9 @@
         // Unstable crumbling platform (shakes then drops, then respawns)
         {
           type: 'unstable',
-          x: 315,
+          x: 310,
           y: 335,
-          width: 88,
+          width: 102,
           height: 20,
           dx: 0,
           dy: 0,
@@ -335,9 +335,9 @@
           type: 'moving',
           x: 610,
           y: 260,
-          width: 86,
+          width: 92,
           height: 20,
-          speed: 150,
+          speed: 125,
           path: [
             { x: 610, y: 340 },
             { x: 610, y: 155 },
@@ -400,7 +400,7 @@
           y: 155,
           width: 14,
           height: 165,
-          cycle: 3.6,
+          cycle: 4.0,
           offset: 0.4,
         },
         // Moving hazard cloud
@@ -514,7 +514,7 @@
           x: 205,
           y: 300,
           radius: 14,
-          speed: 145,
+          speed: 118,
           path: [
             { x: 150, y: 290 },
             { x: 295, y: 340 },
@@ -525,7 +525,7 @@
           x: 420,
           y: 250,
           radius: 14,
-          speed: 155,
+          speed: 125,
           path: [
             { x: 425, y: 145 },
             { x: 425, y: 365 },
@@ -536,7 +536,7 @@
           x: 625,
           y: 220,
           radius: 15,
-          speed: 160,
+          speed: 130,
           path: [
             { x: 565, y: 250 },
             { x: 715, y: 250 },
@@ -547,7 +547,7 @@
           x: 785,
           y: 165,
           radius: 14,
-          speed: 135,
+          speed: 115,
           path: [
             { x: 765, y: 110 },
             { x: 765, y: 265 },
