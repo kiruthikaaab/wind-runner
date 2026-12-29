@@ -597,8 +597,92 @@
 
   let lastTime = 0;
 
+  const STORAGE_KEY = 'windRunnerProgress_v1';
+
+  const progressData = loadProgress();
+  const levelBar = document.getElementById('levelBar');
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
+          bestScores: Array.from({ length: LEVELS.length }, (_, i) =>
+            Number(parsed.bestScores && parsed.bestScores[i]) || 0
+          ),
+        };
+      }
+    } catch (_) {
+      // Fallback to default progress if storage is unavailable
+    }
+    return {
+      unlockedLevel: 1,
+      bestScores: Array(LEVELS.length).fill(0),
+    };
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(progressData));
+    } catch (_) {
+      // Ignore storage quota/privacy errors
+    }
+  }
+
+  function renderLevelBar() {
+    if (!levelBar) return;
+    levelBar.innerHTML = '';
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-btn';
+      const unlocked = idx < progressData.unlockedLevel;
+      if (idx === currentLevelIndex) btn.classList.add('active');
+      btn.disabled = !unlocked;
+      const best = progressData.bestScores[idx];
+      btn.textContent = unlocked
+        ? `L${idx + 1}${best > 0 ? ` · ${best}` : ''}`
+        : `🔒 L${idx + 1}`;
+      btn.title = unlocked
+        ? `${lvl.name}${best > 0 ? ` (Best: ${best})` : ''}`
+        : `Complete Level ${idx} to unlock`;
+      btn.addEventListener('click', () => {
+        if (unlocked) {
+          loadLevel(idx);
+          canvas.focus();
+        }
+      });
+      levelBar.appendChild(btn);
+    });
+  }
+
+  function completeCurrentLevel() {
+    if (scoreState.levelComplete) return;
+    scoreState.levelComplete = true;
+
+    // Save best score for current level
+    if (scoreState.score > progressData.bestScores[currentLevelIndex]) {
+      progressData.bestScores[currentLevelIndex] = scoreState.score;
+    }
+
+    // Unlock the next level
+    if (currentLevelIndex + 1 < LEVELS.length) {
+      progressData.unlockedLevel = Math.max(
+        progressData.unlockedLevel,
+        currentLevelIndex + 2
+      );
+    }
+
+    saveProgress();
+    renderLevelBar();
+  }
+
   function loadLevel(index) {
-    currentLevelIndex = (index + LEVELS.length) % LEVELS.length;
+    const clamped = Math.max(0, Math.min(LEVELS.length - 1, index));
+    if (clamped >= progressData.unlockedLevel) return;
+    currentLevelIndex = clamped;
     const lvl = LEVELS[currentLevelIndex];
     platforms = lvl.createPlatforms();
     tutorialSigns = lvl.tutorialSigns;
@@ -622,6 +706,7 @@
 
     Object.assign(skyPlayer, createPlayer(), { x: lvl.startX, y: lvl.startY });
     setWindDirection('neutral');
+    renderLevelBar();
   }
 
   function setWindDirection(dir) {
@@ -968,7 +1053,7 @@
         skyPlayer.grounded = true;
         skyPlayer.standingPlatform = platform;
         if (platform.type === 'finish' && !scoreState.levelComplete) {
-          scoreState.levelComplete = true;
+          completeCurrentLevel();
         }
         break;
       }
@@ -1047,7 +1132,7 @@
       collectibles.length > 0 &&
       scoreState.stars + scoreState.crystals === collectibles.length
     ) {
-      scoreState.levelComplete = true;
+      completeCurrentLevel();
     }
 
     for (let i = collectEffects.length - 1; i >= 0; i--) {
@@ -1685,10 +1770,11 @@
 
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+      const best = progressData.bestScores[currentLevelIndex];
       const nextHint =
         currentLevelIndex < LEVELS.length - 1 ? 'N/Enter: Next Level' : 'R: Replay';
       ctx.fillText(
-        `Time: ${formatTime(scoreState.elapsedTime)} · Score: ${scoreState.score} · ${nextHint}`,
+        `Time: ${formatTime(scoreState.elapsedTime)} · Score: ${scoreState.score} · Best: ${best} · ${nextHint}`,
         CONFIG.width / 2,
         by + 52
       );
