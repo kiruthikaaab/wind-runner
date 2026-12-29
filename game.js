@@ -72,6 +72,7 @@
   const LEVELS = [
     {
       name: 'Level 1 · Wind Basics',
+      timeLimit: 75,
       startX: 100,
       startY: 340,
       hasHazardGround: false,
@@ -134,6 +135,7 @@
     },
     {
       name: 'Level 2 · Wind Challenge',
+      timeLimit: 70,
       startX: 52,
       startY: 350,
       hasHazardGround: false,
@@ -220,6 +222,7 @@
     },
     {
       name: 'Level 3 · Sky Adventure',
+      timeLimit: 75,
       startX: 52,
       startY: 380,
       hasHazardGround: false,
@@ -291,6 +294,7 @@
     },
     {
       name: 'Level 4 · Storm Escape',
+      timeLimit: 65,
       theme: 'storm',
       autoWind: true,
       windChangeInterval: 4.0,
@@ -434,6 +438,7 @@
     },
     {
       name: 'Level 5 · Ultimate Wind Master',
+      timeLimit: 80,
       theme: 'storm',
       autoWind: true,
       windChangeInterval: 3.5,
@@ -627,8 +632,19 @@
     stars: 0,
     crystals: 0,
     elapsedTime: 0,
+    timeRemaining: 75,
     levelComplete: false,
+    gameOver: false,
   };
+
+  function getGameStatus() {
+    if (scoreState.gameOver) return 'GAME OVER';
+    if (scoreState.levelComplete) {
+      return currentLevelIndex >= LEVELS.length - 1 ? 'VICTORY' : 'COMPLETED';
+    }
+    if (isPaused) return 'PAUSED';
+    return 'PLAYING';
+  }
 
   const skyPlayer = createPlayer();
 
@@ -668,7 +684,7 @@
   let isPaused = false;
 
   function setPaused(paused) {
-    if (scoreState.levelComplete) return;
+    if (scoreState.levelComplete || scoreState.gameOver) return;
     if (menuOverlay && !menuOverlay.classList.contains('hidden')) return;
     isPaused = paused;
     if (pauseOverlay) pauseOverlay.classList.toggle('hidden', !paused);
@@ -869,7 +885,9 @@
     scoreState.stars = 0;
     scoreState.crystals = 0;
     scoreState.elapsedTime = 0;
+    scoreState.timeRemaining = lvl.timeLimit || 75;
     scoreState.levelComplete = false;
+    scoreState.gameOver = false;
 
     Object.assign(skyPlayer, createPlayer(), { x: lvl.startX, y: lvl.startY });
     setWindDirection('neutral');
@@ -1362,9 +1380,31 @@
     }
   }
 
+  function triggerGameOver() {
+    if (scoreState.gameOver || scoreState.levelComplete) return;
+    scoreState.gameOver = true;
+    scoreState.timeRemaining = 0;
+    playTone(220, 0.28, 'sawtooth', 0.08);
+    if (completeOverlay) {
+      completeTitle.textContent = 'Game Over';
+      completeLevelName.textContent = `${LEVELS[currentLevelIndex].name} · Time's Up!`;
+      statScore.textContent = String(scoreState.score);
+      statBest.textContent = String(progressData.bestScores[currentLevelIndex]);
+      statItems.textContent = `${scoreState.stars + scoreState.crystals}/${collectibles.length}`;
+      statTime.textContent = '00:00';
+      btnNextLevel.style.display = 'none';
+      completeOverlay.classList.remove('hidden');
+    }
+  }
+
   function updateCollectibles(dt) {
-    if (!scoreState.levelComplete) {
+    if (!scoreState.levelComplete && !scoreState.gameOver) {
       scoreState.elapsedTime += dt;
+      scoreState.timeRemaining = Math.max(0, scoreState.timeRemaining - dt);
+      if (scoreState.timeRemaining <= 0) {
+        triggerGameOver();
+        return;
+      }
     }
 
     const pCenterX = skyPlayer.x + skyPlayer.width / 2;
@@ -2094,13 +2134,21 @@
     ctx.fill();
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = scoreState.timeRemaining <= 10 ? '#f87171' : '#f8fafc';
     ctx.font = '700 15px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`⏱ ${formatTime(scoreState.elapsedTime)}`, CONFIG.width / 2, 35);
+    ctx.fillText(`⏱ ${formatTime(scoreState.timeRemaining)}`, CONFIG.width / 2, 35);
 
-    ctx.fillStyle = '#94a3b8';
+    const statusText = getGameStatus();
+    ctx.fillStyle =
+      statusText === 'GAME OVER'
+        ? '#f87171'
+        : statusText === 'VICTORY' || statusText === 'COMPLETED'
+          ? '#34d399'
+          : statusText === 'PAUSED'
+            ? '#facc15'
+            : '#94a3b8';
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`STATUS: ${skyPlayer.state.toUpperCase()}`, CONFIG.width / 2, 54);
+    ctx.fillText(`${statusText} · ${skyPlayer.state.toUpperCase()}`, CONFIG.width / 2, 54);
     ctx.textAlign = 'left';
 
     // Top-right panel: Live Wind Direction & Strength Bar
@@ -2193,7 +2241,7 @@
     const dt = Math.min((timestamp - lastTime) / 1000, CONFIG.maxDeltaTime);
     lastTime = timestamp;
 
-    if (!isPaused) {
+    if (!isPaused && !scoreState.gameOver) {
       update(dt);
     }
     render();
