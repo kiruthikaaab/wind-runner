@@ -173,6 +173,8 @@
     score: 0,
     stars: 0,
     crystals: 0,
+    elapsedTime: 0,
+    levelComplete: false,
   };
 
   const skyPlayer = createPlayer();
@@ -230,6 +232,8 @@
     scoreState.score = 0;
     scoreState.stars = 0;
     scoreState.crystals = 0;
+    scoreState.elapsedTime = 0;
+    scoreState.levelComplete = false;
     const fresh = createCollectibles();
     collectibles.length = 0;
     collectibles.push(...fresh);
@@ -486,6 +490,8 @@
     // 6. Track movement state
     if (!p.grounded) {
       p.state = p.vy < 0 ? 'jumping' : 'falling';
+    } else if (p.standingPlatform && p.standingPlatform.type === 'moving') {
+      p.state = 'riding';
     } else if (Math.abs(p.vx) > 10) {
       p.state = 'running';
     } else {
@@ -548,6 +554,10 @@
   }
 
   function updateCollectibles(dt) {
+    if (!scoreState.levelComplete) {
+      scoreState.elapsedTime += dt;
+    }
+
     const pCenterX = skyPlayer.x + skyPlayer.width / 2;
     const pCenterY = skyPlayer.y + skyPlayer.height / 2;
     const pRadius = Math.max(skyPlayer.width, skyPlayer.height) * 0.45;
@@ -578,6 +588,14 @@
           maxLife: 0.65,
         });
       }
+    }
+
+    if (
+      !scoreState.levelComplete &&
+      collectibles.length > 0 &&
+      scoreState.stars + scoreState.crystals === collectibles.length
+    ) {
+      scoreState.levelComplete = true;
     }
 
     for (let i = collectEffects.length - 1; i >= 0; i--) {
@@ -917,29 +935,80 @@
     }
   }
 
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
   function drawHUD() {
-    // Score & phase badge
+    const totalItems = collectibles.length || 1;
+    const collectedCount = scoreState.stars + scoreState.crystals;
+    const progress = collectedCount / totalItems;
+    const progressPct = Math.round(progress * 100);
+    const wind = WIND_DIRECTIONS[windState.direction];
+    const windMag = Math.min(1, Math.hypot(windState.currentX, windState.currentY));
+
+    // Top-left panel: Score, Collectibles & Level Progress
     ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     ctx.beginPath();
-    ctx.roundRect(14, 14, 290, 38, 8);
+    ctx.roundRect(14, 14, 270, 62, 10);
     ctx.fill();
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 14px system-ui, -apple-system, sans-serif';
+    ctx.font = '700 14px system-ui, -apple-system, sans-serif';
     ctx.fillText(
-      `Score: ${scoreState.score}   ★ ${scoreState.stars}/5   ◆ ${scoreState.crystals}/3`,
+      `SCORE: ${scoreState.score}   ★ ${scoreState.stars}/5   ◆ ${scoreState.crystals}/3`,
       26,
-      38
+      36
     );
 
-    // Live wind indicator
-    const wind = WIND_DIRECTIONS[windState.direction];
-    const indW = 164;
-    const indX = CONFIG.width - indW - 14;
+    // Progress bar
+    const barX = 26;
+    const barY = 48;
+    const barW = 195;
+    const barH = 10;
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 5);
+    ctx.fill();
 
+    ctx.fillStyle = scoreState.levelComplete ? '#34d399' : '#38bdf8';
+    if (progress > 0) {
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, Math.max(barH, barW * progress), barH, 5);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`${progressPct}%`, barX + barW + 10, barY + 9);
+
+    // Top-center panel: Timer & Player Status
+    const midW = 210;
+    const midX = (CONFIG.width - midW) / 2;
     ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     ctx.beginPath();
-    ctx.roundRect(indX, 14, indW, 38, 8);
+    ctx.roundRect(midX, 14, midW, 50, 10);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`⏱ ${formatTime(scoreState.elapsedTime)}`, CONFIG.width / 2, 35);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`STATUS: ${skyPlayer.state.toUpperCase()}`, CONFIG.width / 2, 54);
+    ctx.textAlign = 'left';
+
+    // Top-right panel: Live Wind Direction & Strength Bar
+    const indW = 176;
+    const indX = CONFIG.width - indW - 14;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(indX, 14, indW, 50, 10);
     ctx.fill();
 
     ctx.fillStyle = wind.color;
@@ -948,7 +1017,53 @@
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 13px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`WIND: ${wind.label}`, indX + 40, 38);
+    ctx.fillText(`WIND: ${wind.label}`, indX + 38, 37);
+
+    // Wind intensity bar
+    const wBarX = indX + 38;
+    const wBarY = 46;
+    const wBarW = 120;
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
+    ctx.beginPath();
+    ctx.roundRect(wBarX, wBarY, wBarW, 6, 3);
+    ctx.fill();
+
+    if (windMag > 0.02) {
+      ctx.fillStyle = wind.color;
+      ctx.beginPath();
+      ctx.roundRect(wBarX, wBarY, Math.max(6, wBarW * windMag), 6, 3);
+      ctx.fill();
+    }
+
+    // Level complete banner
+    if (scoreState.levelComplete) {
+      const bw = 320;
+      const bh = 68;
+      const bx = (CONFIG.width - bw) / 2;
+      const by = 86;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 12);
+      ctx.fill();
+
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#34d399';
+      ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText('LEVEL COMPLETE!', CONFIG.width / 2, by + 30);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        `Time: ${formatTime(scoreState.elapsedTime)} · Score: ${scoreState.score} · Press R to replay`,
+        CONFIG.width / 2,
+        by + 52
+      );
+      ctx.textAlign = 'left';
+    }
   }
 
   function render() {
