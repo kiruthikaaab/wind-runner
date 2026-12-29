@@ -166,9 +166,33 @@
   const playerTrail = [];
   let effectTime = 0;
 
+  const collectibles = createCollectibles();
+  const collectEffects = [];
+
+  const scoreState = {
+    score: 0,
+    stars: 0,
+    crystals: 0,
+  };
+
   const skyPlayer = createPlayer();
 
   let lastTime = 0;
+
+  function createCollectibles() {
+    return [
+      // Stars (10 pts)
+      { id: 's1', type: 'star', x: 215, y: 345, radius: 13, value: 10, collected: false, phase: 0.0 },
+      { id: 's2', type: 'star', x: 455, y: 270, radius: 13, value: 10, collected: false, phase: 1.2 },
+      { id: 's3', type: 'star', x: 825, y: 345, radius: 13, value: 10, collected: false, phase: 2.1 },
+      { id: 's4', type: 'star', x: 455, y: 125, radius: 13, value: 10, collected: false, phase: 3.4 },
+      { id: 's5', type: 'star', x: 285, y: 425, radius: 13, value: 10, collected: false, phase: 4.5 },
+      // Wind Crystals (25 pts)
+      { id: 'c1', type: 'crystal', x: 165, y: 175, radius: 15, value: 25, collected: false, phase: 0.7 },
+      { id: 'c2', type: 'crystal', x: 718, y: 155, radius: 15, value: 25, collected: false, phase: 2.5 },
+      { id: 'c3', type: 'crystal', x: 560, y: 225, radius: 15, value: 25, collected: false, phase: 4.0 },
+    ];
+  }
 
   function setWindDirection(dir) {
     if (!WIND_DIRECTIONS[dir]) return;
@@ -202,6 +226,13 @@
   function resetGame() {
     Object.assign(skyPlayer, createPlayer());
     playerTrail.length = 0;
+    collectEffects.length = 0;
+    scoreState.score = 0;
+    scoreState.stars = 0;
+    scoreState.crystals = 0;
+    const fresh = createCollectibles();
+    collectibles.length = 0;
+    collectibles.push(...fresh);
     setWindDirection('neutral');
   }
 
@@ -516,12 +547,52 @@
     }
   }
 
+  function updateCollectibles(dt) {
+    const pCenterX = skyPlayer.x + skyPlayer.width / 2;
+    const pCenterY = skyPlayer.y + skyPlayer.height / 2;
+    const pRadius = Math.max(skyPlayer.width, skyPlayer.height) * 0.45;
+
+    for (const item of collectibles) {
+      // Duplicate-collection prevention
+      if (item.collected) continue;
+
+      const bobY = item.y + Math.sin(effectTime * 3.2 + item.phase) * 5;
+      const dist = Math.hypot(pCenterX - item.x, pCenterY - bobY);
+
+      if (dist <= item.radius + pRadius) {
+        item.collected = true;
+        scoreState.score += item.value;
+        if (item.type === 'star') {
+          scoreState.stars += 1;
+        } else {
+          scoreState.crystals += 1;
+        }
+
+        const color = item.type === 'star' ? '#facc15' : '#34d399';
+        collectEffects.push({
+          x: item.x,
+          y: bobY,
+          color,
+          text: `+${item.value}`,
+          life: 0.65,
+          maxLife: 0.65,
+        });
+      }
+    }
+
+    for (let i = collectEffects.length - 1; i >= 0; i--) {
+      collectEffects[i].life -= dt;
+      if (collectEffects[i].life <= 0) collectEffects.splice(i, 1);
+    }
+  }
+
   function update(dt) {
     updateWind(dt);
     updateClouds(dt);
     updateWindParticles(dt);
     updatePlatforms(dt);
     updatePlayer(dt);
+    updateCollectibles(dt);
   }
 
   // =========================================================================
@@ -774,16 +845,92 @@
     ctx.restore();
   }
 
+  function drawCollectibles() {
+    for (const item of collectibles) {
+      if (item.collected) continue;
+
+      const bobY = item.y + Math.sin(effectTime * 3.2 + item.phase) * 5;
+      ctx.save();
+      ctx.translate(item.x, bobY);
+
+      if (item.type === 'star') {
+        ctx.rotate(Math.sin(effectTime * 2 + item.phase) * 0.15);
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? item.radius : item.radius * 0.48;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Wind crystal diamond
+        ctx.fillStyle = '#34d399';
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -item.radius - 2);
+        ctx.lineTo(item.radius * 0.75, 0);
+        ctx.lineTo(0, item.radius + 2);
+        ctx.lineTo(-item.radius * 0.75, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner shine
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(0, -item.radius * 0.6);
+        ctx.lineTo(item.radius * 0.3, 0);
+        ctx.lineTo(0, item.radius * 0.35);
+        ctx.lineTo(-item.radius * 0.3, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // Collection burst ring & floating score popups
+    for (const fx of collectEffects) {
+      const progress = 1 - fx.life / fx.maxLife;
+      const alpha = Math.max(0, fx.life / fx.maxLife);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 3 * alpha;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 12 + progress * 28, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(fx.text, fx.x, fx.y - 10 - progress * 26);
+      ctx.restore();
+    }
+  }
+
   function drawHUD() {
-    // Phase & state badge
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    // Score & phase badge
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     ctx.beginPath();
-    ctx.roundRect(14, 14, 240, 34, 8);
+    ctx.roundRect(14, 14, 290, 38, 8);
     ctx.fill();
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 14px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`Wind Runner · Phase 3 · ${skyPlayer.state}`, 26, 36);
+    ctx.fillText(
+      `Score: ${scoreState.score}   ★ ${scoreState.stars}/5   ◆ ${scoreState.crystals}/3`,
+      26,
+      38
+    );
 
     // Live wind indicator
     const wind = WIND_DIRECTIONS[windState.direction];
@@ -811,6 +958,7 @@
     drawWindParticles();
     drawPlatforms();
     drawGround();
+    drawCollectibles();
     drawJumpTrajectory();
     drawPlayer();
     drawHUD();
