@@ -1011,8 +1011,11 @@
         keys.jump = true;
       }
       if (code === 'KeyP' || code === 'Escape') setPaused(!isPaused);
+      if (code === 'KeyR') {
+        resetGame();
+        return;
+      }
       if (isPaused) return;
-      if (code === 'KeyR') resetGame();
       if (code === 'KeyC') respawnAtCheckpoint();
       if (code === 'KeyN' && scoreState.levelComplete) loadLevel(currentLevelIndex + 1);
       if (code === 'Enter' && scoreState.levelComplete) loadLevel(currentLevelIndex + 1);
