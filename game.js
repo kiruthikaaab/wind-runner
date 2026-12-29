@@ -289,13 +289,121 @@
         { id: 'l3-c5', type: 'crystal', x: 875, y: 82, radius: 14, value: 25, collected: false, phase: 4.4 },
       ],
     },
+    {
+      name: 'Level 4 · Storm Escape',
+      theme: 'storm',
+      autoWind: true,
+      windChangeInterval: 4.0,
+      startX: 48,
+      startY: 365,
+      hasHazardGround: false,
+      createPlatforms: () => [
+        { type: 'static', x: 25, y: 415, width: 98, height: 20, dx: 0, dy: 0 },
+        {
+          type: 'moving',
+          x: 190,
+          y: 360,
+          width: 90,
+          height: 20,
+          speed: 135,
+          path: [
+            { x: 170, y: 360 },
+            { x: 315, y: 360 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 190,
+          prevY: 360,
+        },
+        // Mid checkpoint platform
+        { type: 'static', x: 435, y: 310, width: 106, height: 20, dx: 0, dy: 0 },
+        {
+          type: 'moving',
+          x: 610,
+          y: 260,
+          width: 86,
+          height: 20,
+          speed: 150,
+          path: [
+            { x: 610, y: 340 },
+            { x: 610, y: 155 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 610,
+          prevY: 260,
+        },
+        { type: 'static', x: 720, y: 215, width: 82, height: 20, dx: 0, dy: 0 },
+        // Storm escape finish platform
+        { type: 'finish', x: 825, y: 145, width: 112, height: 22, dx: 0, dy: 0 },
+      ],
+      tutorialSigns: [
+        { x: 488, y: 250, text: 'Checkpoint!' },
+      ],
+      createCheckpoints: () => [
+        { id: 'l4-cp1', x: 488, y: 310, active: false },
+      ],
+      // Moving storm hazards (patrolling lightning orbs)
+      createHazards: () => [
+        {
+          x: 245,
+          y: 270,
+          radius: 15,
+          speed: 130,
+          path: [
+            { x: 200, y: 255 },
+            { x: 360, y: 320 },
+          ],
+          targetIndex: 1,
+        },
+        {
+          x: 560,
+          y: 210,
+          radius: 15,
+          speed: 145,
+          path: [
+            { x: 545, y: 150 },
+            { x: 545, y: 365 },
+          ],
+          targetIndex: 1,
+        },
+        {
+          x: 745,
+          y: 165,
+          radius: 14,
+          speed: 120,
+          path: [
+            { x: 690, y: 145 },
+            { x: 800, y: 145 },
+          ],
+          targetIndex: 1,
+        },
+      ],
+      // Strong storm wind zones
+      windZones: [
+        { x: 140, y: 140, width: 145, height: 290, fx: -420, fy: -650, label: '↖ GALE' },
+        { x: 575, y: 100, width: 130, height: 270, fx: 320, fy: -1150, label: '↗ STORM LIFT' },
+      ],
+      createCollectibles: () => [
+        { id: 'l4-s1', type: 'star', x: 250, y: 320, radius: 12, value: 10, collected: false, phase: 0.1 },
+        { id: 'l4-s2', type: 'star', x: 488, y: 272, radius: 12, value: 10, collected: false, phase: 1.2 },
+        { id: 'l4-s3', type: 'star', x: 761, y: 175, radius: 12, value: 10, collected: false, phase: 2.3 },
+        { id: 'l4-c1', type: 'crystal', x: 365, y: 235, radius: 14, value: 25, collected: false, phase: 0.7 },
+        { id: 'l4-c2', type: 'crystal', x: 653, y: 135, radius: 14, value: 25, collected: false, phase: 1.9 },
+        { id: 'l4-c3', type: 'crystal', x: 881, y: 102, radius: 14, value: 25, collected: false, phase: 3.4 },
+      ],
+    },
   ];
 
   let currentLevelIndex = 0;
   let platforms = [];
   let tutorialSigns = [];
   let checkpoints = [];
+  let hazards = [];
   let windZones = [];
+  let autoWindTimer = 0;
   let respawnPos = { x: CONFIG.player.startX, y: CONFIG.player.startY };
 
   const clouds = [
@@ -356,7 +464,9 @@
     platforms = lvl.createPlatforms();
     tutorialSigns = lvl.tutorialSigns;
     checkpoints = lvl.createCheckpoints();
+    hazards = lvl.createHazards ? lvl.createHazards() : [];
     windZones = lvl.windZones;
+    autoWindTimer = lvl.windChangeInterval || 0;
     respawnPos = { x: lvl.startX, y: lvl.startY };
 
     const fresh = lvl.createCollectibles();
@@ -459,6 +569,18 @@
   // 4. Update & Physics Functions
   // =========================================================================
   function updateWind(dt) {
+    // Auto-changing winds in storm levels
+    const lvl = LEVELS[currentLevelIndex];
+    if (lvl && lvl.autoWind && !scoreState.levelComplete) {
+      autoWindTimer -= dt;
+      if (autoWindTimer <= 0) {
+        autoWindTimer = lvl.windChangeInterval || 4.0;
+        const order = ['left', 'up', 'right', 'neutral'];
+        const nextIdx = (order.indexOf(windState.direction) + 1) % order.length;
+        setWindDirection(order[nextIdx]);
+      }
+    }
+
     // Smoothly transition current wind vector toward target direction
     const step = CONFIG.wind.transitionRate * dt;
     windState.currentX = moveToward(windState.currentX, windState.targetX, step);
@@ -813,12 +935,50 @@
     }
   }
 
+  function updateHazards(dt) {
+    const pCx = skyPlayer.x + skyPlayer.width / 2;
+    const pCy = skyPlayer.y + skyPlayer.height / 2;
+    const pRad = Math.min(skyPlayer.width, skyPlayer.height) * 0.42;
+
+    for (const h of hazards) {
+      if (h.path && h.path.length >= 2) {
+        const target = h.path[h.targetIndex];
+        const dx = target.x - h.x;
+        const dy = target.y - h.y;
+        const dist = Math.hypot(dx, dy);
+        const step = h.speed * dt;
+        if (dist <= step) {
+          h.x = target.x;
+          h.y = target.y;
+          h.targetIndex = (h.targetIndex + 1) % h.path.length;
+        } else {
+          h.x += (dx / dist) * step;
+          h.y += (dy / dist) * step;
+        }
+      }
+
+      if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + pRad) {
+        collectEffects.push({
+          x: pCx,
+          y: pCy,
+          color: '#f43f5e',
+          text: 'ZAP!',
+          life: 0.65,
+          maxLife: 0.65,
+        });
+        respawnAtCheckpoint();
+        break;
+      }
+    }
+  }
+
   function update(dt) {
     updateWind(dt);
     updateClouds(dt);
     updateWindParticles(dt);
     updatePlatforms(dt);
     updatePlayer(dt);
+    updateHazards(dt);
     updateCollectibles(dt);
   }
 
@@ -826,22 +986,32 @@
   // 5. Render Functions
   // =========================================================================
   function drawBackground() {
+    const isStorm = LEVELS[currentLevelIndex] && LEVELS[currentLevelIndex].theme === 'storm';
     const sky = ctx.createLinearGradient(0, 0, 0, CONFIG.height);
-    sky.addColorStop(0, '#38bdf8');
-    sky.addColorStop(0.55, '#bae6fd');
-    sky.addColorStop(1, '#e0f2fe');
+    if (isStorm) {
+      sky.addColorStop(0, '#0f172a');
+      sky.addColorStop(0.55, '#1e293b');
+      sky.addColorStop(1, '#334155');
+    } else {
+      sky.addColorStop(0, '#38bdf8');
+      sky.addColorStop(0.55, '#bae6fd');
+      sky.addColorStop(1, '#e0f2fe');
+    }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
 
-    // Subtle sun
-    ctx.beginPath();
-    ctx.arc(820, 95, 42, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
-    ctx.fill();
+    if (!isStorm) {
+      // Subtle sun
+      ctx.beginPath();
+      ctx.arc(820, 95, 42, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
+      ctx.fill();
+    }
   }
 
   function drawClouds() {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    const isStorm = LEVELS[currentLevelIndex] && LEVELS[currentLevelIndex].theme === 'storm';
+    ctx.fillStyle = isStorm ? 'rgba(71, 85, 105, 0.85)' : 'rgba(255, 255, 255, 0.85)';
     for (const c of clouds) {
       ctx.beginPath();
       ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
@@ -883,6 +1053,43 @@
       ctx.font = '700 12px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(z.label, z.x + z.width / 2, z.y + 20);
+      ctx.restore();
+    }
+  }
+
+  function drawHazards() {
+    for (const h of hazards) {
+      const pulse = 1 + Math.sin(effectTime * 8) * 0.1;
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.scale(pulse, pulse);
+
+      // Outer glow
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.28)';
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius + 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Core orb
+      ctx.fillStyle = '#f43f5e';
+      ctx.strokeStyle = '#fecdd3';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Lightning bolt glyph
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(2, -8);
+      ctx.lineTo(-5, 1);
+      ctx.lineTo(0, 1);
+      ctx.lineTo(-2, 8);
+      ctx.lineTo(5, -1);
+      ctx.lineTo(0, -1);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -1358,6 +1565,7 @@
     drawWindParticles();
     drawPlatforms();
     drawCheckpoints();
+    drawHazards();
     drawGround();
     drawCollectibles();
     drawJumpTrajectory();
