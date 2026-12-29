@@ -30,12 +30,39 @@
         </div>
       </div>
 
-      <div id="menuOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
-        <div class="modal-card">
-          <h2 id="menuTitle">Wind Runner</h2>
-          <p class="modal-subtitle">Master the winds across all 5 levels.</p>
-          <div class="modal-actions">
-            <button id="btnPlay" type="button" class="btn-primary">Play</button>
+      <div id="menuOverlay" class="overlay menu-sky-overlay" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+        <div class="modal-card menu-card">
+          <div class="menu-wind-badge">Wind Adventure · 5 Levels</div>
+          <h2 id="menuTitle" class="menu-title">Wind Runner</h2>
+          <p class="modal-subtitle">Ride the breeze, dodge the storm, reach the sky.</p>
+
+          <div id="menuMainPanel" class="menu-panel">
+            <div class="modal-actions menu-stack">
+              <button id="btnPlay" type="button" class="btn-primary">▶ Play</button>
+              <button id="btnLevelSelect" type="button" class="btn-secondary">🗺 Level Select</button>
+              <button id="btnInstructions" type="button" class="btn-secondary">📖 Instructions</button>
+              <button id="btnSoundToggle" type="button" class="btn-secondary">🔊 Sound: ON</button>
+            </div>
+          </div>
+
+          <div id="menuLevelsPanel" class="menu-panel hidden">
+            <div id="menuLevelGrid" class="menu-level-grid"></div>
+            <div class="modal-actions">
+              <button id="btnBackFromLevels" type="button" class="btn-secondary">← Back</button>
+            </div>
+          </div>
+
+          <div id="menuInstructionsPanel" class="menu-panel hidden">
+            <ul class="instructions-list">
+              <li><strong>Move:</strong> <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></li>
+              <li><strong>Jump:</strong> <kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> (hold for higher jump)</li>
+              <li><strong>Wind:</strong> <kbd>1</kbd> Left · <kbd>2</kbd> Neutral · <kbd>3</kbd> Right · <kbd>4</kbd> Up</li>
+              <li><strong>Checkpoint:</strong> Touch flags to save · <kbd>C</kbd> to respawn</li>
+              <li><strong>Reset / Levels:</strong> <kbd>R</kbd> Restart · <kbd>[</kbd>/<kbd>]</kbd> Switch level</li>
+            </ul>
+            <div class="modal-actions">
+              <button id="btnBackFromInstructions" type="button" class="btn-secondary">← Back</button>
+            </div>
           </div>
         </div>
       </div>

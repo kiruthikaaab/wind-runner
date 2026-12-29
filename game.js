@@ -650,6 +650,76 @@
   const btnMainMenu = document.getElementById('btnMainMenu');
   const menuOverlay = document.getElementById('menuOverlay');
   const btnPlay = document.getElementById('btnPlay');
+  const btnLevelSelect = document.getElementById('btnLevelSelect');
+  const btnInstructions = document.getElementById('btnInstructions');
+  const btnSoundToggle = document.getElementById('btnSoundToggle');
+  const menuMainPanel = document.getElementById('menuMainPanel');
+  const menuLevelsPanel = document.getElementById('menuLevelsPanel');
+  const menuInstructionsPanel = document.getElementById('menuInstructionsPanel');
+  const menuLevelGrid = document.getElementById('menuLevelGrid');
+  const btnBackFromLevels = document.getElementById('btnBackFromLevels');
+  const btnBackFromInstructions = document.getElementById('btnBackFromInstructions');
+
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function playTone(freq, duration = 0.08, type = 'sine', gain = 0.08) {
+    if (!soundEnabled) return;
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(gain, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (_) {
+      // Ignore audio autoplay restrictions
+    }
+  }
+
+  function updateSoundButton() {
+    if (btnSoundToggle) {
+      btnSoundToggle.textContent = soundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+    }
+  }
+
+  function showMenuPanel(panel) {
+    if (!menuMainPanel || !menuLevelsPanel || !menuInstructionsPanel) return;
+    menuMainPanel.classList.toggle('hidden', panel !== 'main');
+    menuLevelsPanel.classList.toggle('hidden', panel !== 'levels');
+    menuInstructionsPanel.classList.toggle('hidden', panel !== 'instructions');
+    if (panel === 'levels') renderMenuLevels();
+  }
+
+  function renderMenuLevels() {
+    if (!menuLevelGrid) return;
+    menuLevelGrid.innerHTML = '';
+    LEVELS.forEach((lvl, idx) => {
+      const unlocked = idx < progressData.unlockedLevel;
+      const best = progressData.bestScores[idx];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'menu-level-item';
+      btn.disabled = !unlocked;
+      btn.innerHTML = `<span>${unlocked ? '' : '🔒 '}${lvl.name}</span><span>${unlocked && best > 0 ? `Best: ${best}` : unlocked ? 'Play' : 'Locked'}</span>`;
+      btn.addEventListener('click', () => {
+        if (unlocked) {
+          loadLevel(idx);
+          canvas.focus();
+        }
+      });
+      menuLevelGrid.appendChild(btn);
+    });
+  }
 
   function loadProgress() {
     try {
@@ -726,6 +796,8 @@
 
     saveProgress();
     renderLevelBar();
+    playTone(587, 0.12, 'triangle', 0.1);
+    setTimeout(() => playTone(880, 0.22, 'triangle', 0.1), 110);
     showCompleteOverlay();
   }
 
@@ -750,6 +822,8 @@
   function showMainMenu() {
     if (completeOverlay) completeOverlay.classList.add('hidden');
     if (menuOverlay) menuOverlay.classList.remove('hidden');
+    showMenuPanel('main');
+    updateSoundButton();
   }
 
   function loadLevel(index) {
@@ -888,6 +962,25 @@
       btnPlay.addEventListener('click', () => {
         loadLevel(Math.min(currentLevelIndex, progressData.unlockedLevel - 1));
         canvas.focus();
+      });
+    }
+    if (btnLevelSelect) {
+      btnLevelSelect.addEventListener('click', () => showMenuPanel('levels'));
+    }
+    if (btnInstructions) {
+      btnInstructions.addEventListener('click', () => showMenuPanel('instructions'));
+    }
+    if (btnBackFromLevels) {
+      btnBackFromLevels.addEventListener('click', () => showMenuPanel('main'));
+    }
+    if (btnBackFromInstructions) {
+      btnBackFromInstructions.addEventListener('click', () => showMenuPanel('main'));
+    }
+    if (btnSoundToggle) {
+      btnSoundToggle.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        updateSoundButton();
+        if (soundEnabled) playTone(520, 0.08, 'sine', 0.08);
       });
     }
 
@@ -2069,6 +2162,7 @@
   function init() {
     loadLevel(0);
     setupInput();
+    showMainMenu();
     requestAnimationFrame(gameLoop);
   }
 
