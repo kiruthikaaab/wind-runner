@@ -347,10 +347,11 @@
     const cfg = CONFIG.player;
     const wasGrounded = p.grounded;
 
-    // Carry player smoothly with any moving platform they were standing on
-    if (p.standingPlatform) {
-      p.x += p.standingPlatform.dx;
-      p.y += p.standingPlatform.dy;
+    // Carry player smoothly with any horizontal/vertical moving platform
+    const ridingPlatform = p.standingPlatform;
+    if (ridingPlatform) {
+      p.x += ridingPlatform.dx;
+      p.y += ridingPlatform.dy;
     }
 
     // 1. Horizontal smooth movement with acceleration & deceleration
@@ -437,7 +438,7 @@
     p.grounded = false;
     p.standingPlatform = null;
 
-    resolvePlatformCollisions(prevBottom);
+    resolvePlatformCollisions(prevBottom, ridingPlatform);
     resolveGroundCollision();
     enforceBoundaries();
 
@@ -461,23 +462,26 @@
     }
   }
 
-  function resolvePlatformCollisions(prevBottom) {
+  function resolvePlatformCollisions(prevBottom, ridingPlatform) {
     for (const platform of platforms) {
       const overlapsX =
         skyPlayer.x + skyPlayer.width > platform.x &&
         skyPlayer.x < platform.x + platform.width;
 
+      const isRidingThis = ridingPlatform === platform && skyPlayer.vy >= 0;
+      const snapTolerance = isRidingThis ? Math.max(10, Math.abs(platform.dy) + 8) : 8;
       const prevTop = platform.prevY !== undefined ? platform.prevY : platform.y;
       const crossingTop =
         skyPlayer.vy >= 0 &&
-        prevBottom <= prevTop + 8 &&
-        skyPlayer.y + skyPlayer.height >= platform.y;
+        prevBottom <= prevTop + snapTolerance &&
+        skyPlayer.y + skyPlayer.height >= platform.y - (isRidingThis ? 2 : 0);
 
       if (overlapsX && crossingTop) {
         skyPlayer.y = platform.y - skyPlayer.height;
         skyPlayer.vy = 0;
         skyPlayer.grounded = true;
         skyPlayer.standingPlatform = platform;
+        break;
       }
     }
   }
