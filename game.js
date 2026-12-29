@@ -734,7 +734,8 @@
       jumpBufferTimer: 0,
       scaleX: 1,
       scaleY: 1,
-      state: 'idle', // idle | running | jumping | falling
+      invulnTimer: 0,
+      state: 'idle', // idle | running | jumping | falling | riding
     };
   }
 
@@ -742,9 +743,21 @@
     loadLevel(currentLevelIndex);
   }
 
-  function respawnAtCheckpoint() {
-    Object.assign(skyPlayer, createPlayer(), { x: respawnPos.x, y: respawnPos.y });
+  function respawnAtCheckpoint(reason = 'RESPAWN') {
+    Object.assign(skyPlayer, createPlayer(), {
+      x: respawnPos.x,
+      y: respawnPos.y,
+      invulnTimer: 1.0,
+    });
     playerTrail.length = 0;
+    collectEffects.push({
+      x: respawnPos.x + skyPlayer.width / 2,
+      y: respawnPos.y,
+      color: '#38bdf8',
+      text: reason,
+      life: 0.75,
+      maxLife: 0.75,
+    });
   }
 
   // =========================================================================
@@ -1017,9 +1030,10 @@
       p.scaleY = 0.78;
     }
 
-    // Ease squash & stretch back to normal
+    // Ease squash & stretch back to normal & tick invulnerability
     p.scaleX = moveToward(p.scaleX, 1, dt * 5.5);
     p.scaleY = moveToward(p.scaleY, 1, dt * 5.5);
+    if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
 
     // 6. Track movement state
     if (!p.grounded) {
@@ -1181,16 +1195,8 @@
         }
       }
 
-      if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + pRad) {
-        collectEffects.push({
-          x: pCx,
-          y: pCy,
-          color: '#f43f5e',
-          text: 'ZAP!',
-          life: 0.65,
-          maxLife: 0.65,
-        });
-        respawnAtCheckpoint();
+      if (skyPlayer.invulnTimer <= 0 && Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + pRad) {
+        respawnAtCheckpoint('ZAP!');
         break;
       }
     }
@@ -1462,6 +1468,9 @@
     const pivotY = p.y + p.height;
 
     ctx.save();
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
     ctx.translate(pivotX, pivotY);
     ctx.scale(p.scaleX, p.scaleY);
 
