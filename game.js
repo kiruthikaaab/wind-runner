@@ -1381,11 +1381,12 @@
       if (platform.type === 'unstable' && platform.broken) continue;
 
       const overlapsX =
-        skyPlayer.x + skyPlayer.width > platform.x &&
-        skyPlayer.x < platform.x + platform.width;
+        skyPlayer.x + skyPlayer.width > platform.x + 2 &&
+        skyPlayer.x < platform.x + platform.width - 2;
 
       const isRidingThis = ridingPlatform === platform && skyPlayer.vy >= 0;
-      const snapTolerance = isRidingThis ? Math.max(10, Math.abs(platform.dy) + 8) : 8;
+      const moveMargin = Math.abs(platform.dy || 0);
+      const snapTolerance = isRidingThis ? Math.max(12, moveMargin + 10) : Math.max(8, moveMargin + 6);
       const prevTop = platform.prevY !== undefined ? platform.prevY : platform.y;
       const crossingTop =
         skyPlayer.vy >= 0 &&
