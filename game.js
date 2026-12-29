@@ -318,6 +318,19 @@
         },
         // Mid checkpoint platform
         { type: 'static', x: 435, y: 310, width: 106, height: 20, dx: 0, dy: 0 },
+        // Unstable crumbling platform (shakes then drops, then respawns)
+        {
+          type: 'unstable',
+          x: 315,
+          y: 335,
+          width: 88,
+          height: 20,
+          dx: 0,
+          dy: 0,
+          broken: false,
+          shakeTimer: 0,
+          respawnTimer: 0,
+        },
         {
           type: 'moving',
           x: 610,
@@ -377,6 +390,30 @@
           path: [
             { x: 690, y: 145 },
             { x: 800, y: 145 },
+          ],
+          targetIndex: 1,
+        },
+        // Storm barrier (cycles safe -> warning -> active)
+        {
+          type: 'barrier',
+          x: 382,
+          y: 155,
+          width: 14,
+          height: 165,
+          cycle: 3.6,
+          offset: 0.4,
+        },
+        // Moving hazard cloud
+        {
+          type: 'cloud',
+          x: 690,
+          y: 115,
+          width: 78,
+          height: 30,
+          speed: 85,
+          path: [
+            { x: 620, y: 105 },
+            { x: 775, y: 105 },
           ],
           targetIndex: 1,
         },
@@ -892,6 +929,28 @@
       p.dx = 0;
       p.dy = 0;
 
+      // Unstable crumbling platform lifecycle
+      if (p.type === 'unstable') {
+        if (p.broken) {
+          p.respawnTimer -= dt;
+          if (p.respawnTimer <= 0) {
+            p.broken = false;
+            p.shakeTimer = 0;
+          }
+        } else if (p.shakeTimer > 0) {
+          p.shakeTimer += dt;
+          if (p.shakeTimer >= 0.65) {
+            p.broken = true;
+            p.respawnTimer = 2.8;
+            if (skyPlayer.standingPlatform === p) {
+              skyPlayer.standingPlatform = null;
+              skyPlayer.grounded = false;
+            }
+          }
+        }
+        continue;
+      }
+
       if (p.type !== 'moving' || !p.path || p.path.length < 2) continue;
 
       const target = p.path[p.targetIndex];
@@ -1049,6 +1108,8 @@
 
   function resolvePlatformCollisions(prevBottom, ridingPlatform) {
     for (const platform of platforms) {
+      if (platform.type === 'unstable' && platform.broken) continue;
+
       const overlapsX =
         skyPlayer.x + skyPlayer.width > platform.x &&
         skyPlayer.x < platform.x + platform.width;
@@ -1066,6 +1127,9 @@
         skyPlayer.vy = 0;
         skyPlayer.grounded = true;
         skyPlayer.standingPlatform = platform;
+        if (platform.type === 'unstable' && platform.shakeTimer === 0) {
+          platform.shakeTimer = 0.01;
+        }
         if (platform.type === 'finish' && !scoreState.levelComplete) {
           completeCurrentLevel();
         }
@@ -1179,6 +1243,28 @@
     const pRad = Math.min(skyPlayer.width, skyPlayer.height) * 0.42;
 
     for (const h of hazards) {
+      // Storm barrier: safe -> warning -> active
+      if (h.type === 'barrier') {
+        const phase = (effectTime + (h.offset || 0)) % h.cycle;
+        const activeStart = h.cycle * 0.58;
+        const warnStart = activeStart - 0.75;
+        h.state = phase >= activeStart ? 'active' : phase >= warnStart ? 'warning' : 'safe';
+
+        if (h.state === 'active' && skyPlayer.invulnTimer <= 0) {
+          const hit =
+            skyPlayer.x + skyPlayer.width > h.x &&
+            skyPlayer.x < h.x + h.width &&
+            skyPlayer.y + skyPlayer.height > h.y &&
+            skyPlayer.y < h.y + h.height;
+          if (hit) {
+            respawnAtCheckpoint('SHOCKED!');
+            break;
+          }
+        }
+        continue;
+      }
+
+      // Move hazard along path (orbs & moving hazard clouds)
       if (h.path && h.path.length >= 2) {
         const target = h.path[h.targetIndex];
         const dx = target.x - h.x;
@@ -1193,6 +1279,21 @@
           h.x += (dx / dist) * step;
           h.y += (dy / dist) * step;
         }
+      }
+
+      if (h.type === 'cloud') {
+        if (skyPlayer.invulnTimer <= 0) {
+          const hit =
+            skyPlayer.x + skyPlayer.width > h.x + 6 &&
+            skyPlayer.x < h.x + h.width - 6 &&
+            skyPlayer.y + skyPlayer.height > h.y + 4 &&
+            skyPlayer.y < h.y + h.height - 2;
+          if (hit) {
+            respawnAtCheckpoint('STORM!');
+            break;
+          }
+        }
+        continue;
       }
 
       if (skyPlayer.invulnTimer <= 0 && Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + pRad) {
@@ -1289,18 +1390,72 @@
 
   function drawHazards() {
     for (const h of hazards) {
+      // Storm barrier rendering
+      if (h.type === 'barrier') {
+        ctx.save();
+        if (h.state === 'safe') {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 7]);
+          ctx.strokeRect(h.x, h.y, h.width, h.height);
+        } else if (h.state === 'warning') {
+          const blink = 0.4 + Math.sin(effectTime * 28) * 0.35;
+          ctx.fillStyle = `rgba(250, 204, 21, ${blink})`;
+          ctx.fillRect(h.x, h.y, h.width, h.height);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(h.x, h.y, h.width, h.height);
+        } else {
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+          ctx.fillRect(h.x - 6, h.y, h.width + 12, h.height);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(h.x, h.y, h.width, h.height);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(h.x + h.width * 0.35, h.y, h.width * 0.3, h.height);
+        }
+        ctx.restore();
+        continue;
+      }
+
+      // Moving hazard cloud rendering
+      if (h.type === 'cloud') {
+        ctx.save();
+        // Warning spark under cloud
+        const sparkAlpha = 0.25 + Math.abs(Math.sin(effectTime * 9)) * 0.55;
+        ctx.fillStyle = `rgba(250, 204, 21, ${sparkAlpha})`;
+        ctx.beginPath();
+        ctx.moveTo(h.x + h.width / 2, h.y + h.height - 2);
+        ctx.lineTo(h.x + h.width / 2 - 7, h.y + h.height + 12);
+        ctx.lineTo(h.x + h.width / 2 + 2, h.y + h.height + 12);
+        ctx.lineTo(h.x + h.width / 2 - 3, h.y + h.height + 24);
+        ctx.lineTo(h.x + h.width / 2 + 9, h.y + h.height + 8);
+        ctx.lineTo(h.x + h.width / 2 + 1, h.y + h.height + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Dark storm cloud body
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(h.x, h.y, h.width, h.height, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      // Standard lightning orb hazard
       const pulse = 1 + Math.sin(effectTime * 8) * 0.1;
       ctx.save();
       ctx.translate(h.x, h.y);
       ctx.scale(pulse, pulse);
 
-      // Outer glow
       ctx.fillStyle = 'rgba(244, 63, 94, 0.28)';
       ctx.beginPath();
       ctx.arc(0, 0, h.radius + 7, 0, Math.PI * 2);
       ctx.fill();
 
-      // Core orb
       ctx.fillStyle = '#f43f5e';
       ctx.strokeStyle = '#fecdd3';
       ctx.lineWidth = 2;
@@ -1309,7 +1464,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Lightning bolt glyph
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
       ctx.moveTo(2, -8);
@@ -1371,23 +1525,53 @@
     for (const p of platforms) {
       const isMoving = p.type === 'moving';
       const isFinish = p.type === 'finish';
+      const isUnstable = p.type === 'unstable';
+
+      if (isUnstable && p.broken) {
+        // Faint dashed outline showing where it will reform
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.35)';
+        ctx.setLineDash([4, 5]);
+        ctx.strokeRect(p.x, p.y, p.width, p.height);
+        ctx.restore();
+        continue;
+      }
+
+      const shakeX =
+        isUnstable && p.shakeTimer > 0 ? (Math.random() - 0.5) * 6 : 0;
+      const shakeY =
+        isUnstable && p.shakeTimer > 0 ? (Math.random() - 0.5) * 3 : 0;
+      const drawX = p.x + shakeX;
+      const drawY = p.y + shakeY;
 
       // Platform shadow
       ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
       ctx.beginPath();
-      ctx.roundRect(p.x + 3, p.y + 5, p.width, p.height, 8);
+      ctx.roundRect(drawX + 3, drawY + 5, p.width, p.height, 8);
       ctx.fill();
 
       // Platform body
-      ctx.fillStyle = isFinish ? '#059669' : isMoving ? '#d97706' : '#0284c7';
+      ctx.fillStyle = isFinish
+        ? '#059669'
+        : isUnstable
+          ? '#ea580c'
+          : isMoving
+            ? '#d97706'
+            : '#0284c7';
       ctx.beginPath();
-      ctx.roundRect(p.x, p.y, p.width, p.height, 8);
+      ctx.roundRect(drawX, drawY, p.width, p.height, 8);
       ctx.fill();
 
       // Platform top highlight
-      ctx.fillStyle = isFinish ? '#6ee7b7' : isMoving ? '#fcd34d' : '#7dd3fc';
+      ctx.fillStyle = isFinish
+        ? '#6ee7b7'
+        : isUnstable
+          ? '#fdba74'
+          : isMoving
+            ? '#fcd34d'
+            : '#7dd3fc';
       ctx.beginPath();
-      ctx.roundRect(p.x + 4, p.y + 3, p.width - 8, 6, 4);
+      ctx.roundRect(drawX + 4, drawY + 3, p.width - 8, 6, 4);
       ctx.fill();
 
       // Finish platform flag/banner
