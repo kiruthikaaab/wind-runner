@@ -9,7 +9,37 @@
 <body>
   <main class="game-shell">
     <div id="levelBar" class="level-bar" role="group" aria-label="Level selector"></div>
-    <canvas id="gameCanvas" width="960" height="540" aria-label="Wind Runner game canvas"></canvas>
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Wind Runner game canvas"></canvas>
+
+      <div id="completeOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
+        <div class="modal-card">
+          <h2 id="completeTitle">Level Complete!</h2>
+          <p id="completeLevelName" class="modal-subtitle"></p>
+          <div class="stats-grid">
+            <div class="stat"><span class="stat-label">Score</span><span id="statScore" class="stat-value">0</span></div>
+            <div class="stat"><span class="stat-label">Best</span><span id="statBest" class="stat-value">0</span></div>
+            <div class="stat"><span class="stat-label">Collected</span><span id="statItems" class="stat-value">0/0</span></div>
+            <div class="stat"><span class="stat-label">Time</span><span id="statTime" class="stat-value">00:00</span></div>
+          </div>
+          <div class="modal-actions">
+            <button id="btnNextLevel" type="button" class="btn-primary">Next Level</button>
+            <button id="btnReplay" type="button" class="btn-secondary">Replay</button>
+            <button id="btnMainMenu" type="button" class="btn-secondary">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="menuOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+        <div class="modal-card">
+          <h2 id="menuTitle">Wind Runner</h2>
+          <p class="modal-subtitle">Master the winds across all 5 levels.</p>
+          <div class="modal-actions">
+            <button id="btnPlay" type="button" class="btn-primary">Play</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="wind-controls" role="group" aria-label="Wind direction controls">
       <span class="wind-label">Wind:</span>
       <button type="button" class="wind-btn" data-wind="left">← Left <kbd>1</kbd></button>

@@ -638,6 +638,18 @@
 
   const progressData = loadProgress();
   const levelBar = document.getElementById('levelBar');
+  const completeOverlay = document.getElementById('completeOverlay');
+  const completeTitle = document.getElementById('completeTitle');
+  const completeLevelName = document.getElementById('completeLevelName');
+  const statScore = document.getElementById('statScore');
+  const statBest = document.getElementById('statBest');
+  const statItems = document.getElementById('statItems');
+  const statTime = document.getElementById('statTime');
+  const btnNextLevel = document.getElementById('btnNextLevel');
+  const btnReplay = document.getElementById('btnReplay');
+  const btnMainMenu = document.getElementById('btnMainMenu');
+  const menuOverlay = document.getElementById('menuOverlay');
+  const btnPlay = document.getElementById('btnPlay');
 
   function loadProgress() {
     try {
@@ -714,6 +726,30 @@
 
     saveProgress();
     renderLevelBar();
+    showCompleteOverlay();
+  }
+
+  function showCompleteOverlay() {
+    if (!completeOverlay) return;
+    const isLast = currentLevelIndex >= LEVELS.length - 1;
+    completeTitle.textContent = isLast ? 'Game Complete!' : 'Level Complete!';
+    completeLevelName.textContent = LEVELS[currentLevelIndex].name;
+    statScore.textContent = String(scoreState.score);
+    statBest.textContent = String(progressData.bestScores[currentLevelIndex]);
+    statItems.textContent = `${scoreState.stars + scoreState.crystals}/${collectibles.length}`;
+    statTime.textContent = formatTime(scoreState.elapsedTime);
+    btnNextLevel.style.display = isLast ? 'none' : 'inline-block';
+    completeOverlay.classList.remove('hidden');
+  }
+
+  function hideOverlays() {
+    if (completeOverlay) completeOverlay.classList.add('hidden');
+    if (menuOverlay) menuOverlay.classList.add('hidden');
+  }
+
+  function showMainMenu() {
+    if (completeOverlay) completeOverlay.classList.add('hidden');
+    if (menuOverlay) menuOverlay.classList.remove('hidden');
   }
 
   function loadLevel(index) {
@@ -743,6 +779,7 @@
 
     Object.assign(skyPlayer, createPlayer(), { x: lvl.startX, y: lvl.startY });
     setWindDirection('neutral');
+    hideOverlays();
     renderLevelBar();
   }
 
@@ -826,6 +863,30 @@
     for (const btn of windButtons) {
       btn.addEventListener('click', () => {
         setWindDirection(btn.dataset.wind);
+        canvas.focus();
+      });
+    }
+
+    if (btnNextLevel) {
+      btnNextLevel.addEventListener('click', () => {
+        loadLevel(currentLevelIndex + 1);
+        canvas.focus();
+      });
+    }
+    if (btnReplay) {
+      btnReplay.addEventListener('click', () => {
+        loadLevel(currentLevelIndex);
+        canvas.focus();
+      });
+    }
+    if (btnMainMenu) {
+      btnMainMenu.addEventListener('click', () => {
+        showMainMenu();
+      });
+    }
+    if (btnPlay) {
+      btnPlay.addEventListener('click', () => {
+        loadLevel(Math.min(currentLevelIndex, progressData.unlockedLevel - 1));
         canvas.focus();
       });
     }
