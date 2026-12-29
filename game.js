@@ -149,10 +149,22 @@
   const windParticles = Array.from({ length: CONFIG.wind.particleCount }, () => ({
     x: Math.random() * CONFIG.width,
     y: Math.random() * (CONFIG.height - CONFIG.groundHeight),
-    length: 18 + Math.random() * 24,
-    speed: 180 + Math.random() * 140,
-    alpha: 0.2 + Math.random() * 0.45,
+    length: 22 + Math.random() * 28,
+    speed: 200 + Math.random() * 160,
+    alpha: 0.22 + Math.random() * 0.42,
+    width: 1.5 + Math.random() * 1.5,
+    phase: Math.random() * Math.PI * 2,
   }));
+
+  const windArrows = Array.from({ length: 6 }, (_, i) => ({
+    x: (i / 6) * CONFIG.width + 60,
+    y: 95 + (i % 3) * 115,
+    speed: 75 + (i % 2) * 28,
+    alpha: 0.16 + (i % 3) * 0.05,
+  }));
+
+  const playerTrail = [];
+  let effectTime = 0;
 
   const skyPlayer = createPlayer();
 
@@ -189,6 +201,7 @@
 
   function resetGame() {
     Object.assign(skyPlayer, createPlayer());
+    playerTrail.length = 0;
     setWindDirection('neutral');
   }
 
@@ -252,8 +265,12 @@
   }
 
   function updateWindParticles(dt) {
+    effectTime += dt;
     const mag = Math.hypot(windState.currentX, windState.currentY);
-    if (mag < 0.04) return;
+    if (mag < 0.04) {
+      playerTrail.length = 0;
+      return;
+    }
 
     const maxH = CONFIG.height - CONFIG.groundHeight;
     for (const pt of windParticles) {
@@ -264,6 +281,29 @@
       if (pt.x < -pt.length) pt.x = CONFIG.width + pt.length;
       if (pt.y < -pt.length) pt.y = maxH + pt.length;
       if (pt.y > maxH + pt.length) pt.y = -pt.length;
+    }
+
+    for (const arr of windArrows) {
+      arr.x += windState.currentX * arr.speed * dt;
+      arr.y += windState.currentY * arr.speed * dt;
+      if (arr.x > CONFIG.width + 40) arr.x = -40;
+      if (arr.x < -40) arr.x = CONFIG.width + 40;
+      if (arr.y < 40) arr.y = maxH - 20;
+      if (arr.y > maxH - 10) arr.y = 50;
+    }
+
+    // Record player airflow trail
+    const speed = Math.hypot(skyPlayer.vx, skyPlayer.vy);
+    if (speed > 45 || !skyPlayer.grounded) {
+      playerTrail.push({
+        x: skyPlayer.x + skyPlayer.width / 2,
+        y: skyPlayer.y + skyPlayer.height / 2,
+        life: 0.28,
+      });
+    }
+    for (let i = playerTrail.length - 1; i >= 0; i--) {
+      playerTrail[i].life -= dt;
+      if (playerTrail[i].life <= 0) playerTrail.splice(i, 1);
     }
   }
 
@@ -654,22 +694,79 @@
     const mag = Math.hypot(windState.currentX, windState.currentY);
     if (mag < 0.04) return;
     const wind = WIND_DIRECTIONS[windState.direction];
+    const intensity = Math.min(1, mag);
+    const maxH = CONFIG.height - CONFIG.groundHeight;
+    const angle = Math.atan2(windState.currentY, windState.currentX);
 
     ctx.save();
-    ctx.strokeStyle = wind.color;
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
 
-    for (const pt of windParticles) {
-      ctx.globalAlpha = pt.alpha * Math.min(1, mag);
+    // 1. Subtle wind-zone atmosphere tint & flowing bands
+    const zoneGrad =
+      Math.abs(windState.currentY) > Math.abs(windState.currentX)
+        ? ctx.createLinearGradient(0, maxH, 0, 0)
+        : windState.currentX >= 0
+          ? ctx.createLinearGradient(0, 0, CONFIG.width, 0)
+          : ctx.createLinearGradient(CONFIG.width, 0, 0, 0);
+
+    zoneGrad.addColorStop(0, 'rgba(56, 189, 248, 0.0)');
+    zoneGrad.addColorStop(0.5, windState.direction === 'up' ? 'rgba(52, 211, 153, 0.12)' : 'rgba(56, 189, 248, 0.10)');
+    zoneGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+    ctx.globalAlpha = intensity;
+    ctx.fillStyle = zoneGrad;
+    ctx.fillRect(0, 0, CONFIG.width, maxH);
+
+    // 2. Drifting directional wind arrows (chevrons)
+    ctx.strokeStyle = wind.color;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const arr of windArrows) {
+      ctx.save();
+      ctx.translate(arr.x, arr.y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = arr.alpha * intensity;
       ctx.beginPath();
-      ctx.moveTo(pt.x, pt.y);
+      ctx.moveTo(-10, -7);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-10, 7);
+      ctx.moveTo(-1, -7);
+      ctx.lineTo(9, 0);
+      ctx.lineTo(-1, 7);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Directional wind particles with subtle wave motion
+    for (const pt of windParticles) {
+      const wave = Math.sin(effectTime * 4 + pt.phase) * 3.5;
+      const perpX = -Math.sin(angle) * wave;
+      const perpY = Math.cos(angle) * wave;
+      ctx.globalAlpha = pt.alpha * intensity;
+      ctx.lineWidth = pt.width;
+      ctx.beginPath();
+      ctx.moveTo(pt.x + perpX, pt.y + perpY);
       ctx.lineTo(
-        pt.x - windState.currentX * pt.length,
-        pt.y - windState.currentY * pt.length
+        pt.x + perpX - windState.currentX * pt.length,
+        pt.y + perpY - windState.currentY * pt.length
       );
       ctx.stroke();
     }
+
+    // 4. Player airflow trail
+    if (playerTrail.length > 1) {
+      ctx.strokeStyle = wind.color;
+      ctx.lineWidth = 3;
+      for (let i = 1; i < playerTrail.length; i++) {
+        const prev = playerTrail[i - 1];
+        const curr = playerTrail[i];
+        ctx.globalAlpha = (curr.life / 0.28) * 0.45 * intensity;
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(curr.x, curr.y);
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
   }
 
