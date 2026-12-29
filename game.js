@@ -395,6 +395,145 @@
         { id: 'l4-c3', type: 'crystal', x: 881, y: 102, radius: 14, value: 25, collected: false, phase: 3.4 },
       ],
     },
+    {
+      name: 'Level 5 · Ultimate Wind Master',
+      theme: 'storm',
+      autoWind: true,
+      windChangeInterval: 3.5,
+      startX: 44,
+      startY: 385,
+      hasHazardGround: false,
+      createPlatforms: () => [
+        // Tight starter ledge
+        { type: 'static', x: 20, y: 430, width: 84, height: 20, dx: 0, dy: 0 },
+        // Fast horizontal shuttle
+        {
+          type: 'moving',
+          x: 155,
+          y: 385,
+          width: 78,
+          height: 20,
+          speed: 155,
+          path: [
+            { x: 135, y: 385 },
+            { x: 270, y: 385 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 155,
+          prevY: 385,
+        },
+        // First vertical climb elevator
+        {
+          type: 'moving',
+          x: 345,
+          y: 310,
+          width: 76,
+          height: 20,
+          speed: 150,
+          path: [
+            { x: 345, y: 360 },
+            { x: 345, y: 170 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 345,
+          prevY: 310,
+        },
+        // Checkpoint ledge
+        { type: 'static', x: 455, y: 185, width: 92, height: 20, dx: 0, dy: 0 },
+        // Fast diagonal vector platform
+        {
+          type: 'moving',
+          x: 615,
+          y: 295,
+          width: 78,
+          height: 20,
+          speed: 165,
+          path: [
+            { x: 585, y: 340 },
+            { x: 705, y: 175 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 615,
+          prevY: 295,
+        },
+        // Final victory finish platform
+        { type: 'finish', x: 820, y: 120, width: 120, height: 22, dx: 0, dy: 0 },
+      ],
+      tutorialSigns: [
+        { x: 501, y: 145, text: 'Checkpoint!' },
+        { x: 745, y: 105, text: 'Final Vector!' },
+      ],
+      createCheckpoints: () => [
+        { id: 'l5-cp1', x: 501, y: 185, active: false },
+      ],
+      createHazards: () => [
+        {
+          x: 205,
+          y: 300,
+          radius: 14,
+          speed: 145,
+          path: [
+            { x: 150, y: 290 },
+            { x: 295, y: 340 },
+          ],
+          targetIndex: 1,
+        },
+        {
+          x: 420,
+          y: 250,
+          radius: 14,
+          speed: 155,
+          path: [
+            { x: 425, y: 145 },
+            { x: 425, y: 365 },
+          ],
+          targetIndex: 1,
+        },
+        {
+          x: 625,
+          y: 220,
+          radius: 15,
+          speed: 160,
+          path: [
+            { x: 565, y: 250 },
+            { x: 715, y: 250 },
+          ],
+          targetIndex: 1,
+        },
+        {
+          x: 785,
+          y: 165,
+          radius: 14,
+          speed: 135,
+          path: [
+            { x: 765, y: 110 },
+            { x: 765, y: 265 },
+          ],
+          targetIndex: 1,
+        },
+      ],
+      // Final vector sequence wind zones
+      windZones: [
+        { x: 120, y: 170, width: 125, height: 260, fx: -400, fy: -600, label: '↖ GALE' },
+        { x: 460, y: 220, width: 115, height: 200, fx: 0, fy: 680, label: '↓ DOWNDRAFT' },
+        { x: 645, y: 80, width: 170, height: 240, fx: 460, fy: -1250, label: '↗ FINAL VECTOR' },
+      ],
+      createCollectibles: () => [
+        { id: 'l5-s1', type: 'star', x: 215, y: 345, radius: 12, value: 10, collected: false, phase: 0.0 },
+        { id: 'l5-s2', type: 'star', x: 383, y: 255, radius: 12, value: 10, collected: false, phase: 1.0 },
+        { id: 'l5-s3', type: 'star', x: 501, y: 145, radius: 12, value: 10, collected: false, phase: 2.0 },
+        { id: 'l5-c1', type: 'crystal', x: 310, y: 210, radius: 14, value: 25, collected: false, phase: 0.6 },
+        { id: 'l5-c2', type: 'crystal', x: 600, y: 160, radius: 14, value: 25, collected: false, phase: 1.8 },
+        { id: 'l5-c3', type: 'crystal', x: 725, y: 125, radius: 14, value: 25, collected: false, phase: 2.9 },
+        { id: 'l5-c4', type: 'crystal', x: 880, y: 80, radius: 14, value: 25, collected: false, phase: 3.9 },
+      ],
+    },
   ];
 
   let currentLevelIndex = 0;
