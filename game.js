@@ -218,6 +218,77 @@
         { id: 'l2-c3', type: 'crystal', x: 880, y: 132, radius: 14, value: 25, collected: false, phase: 4.0 },
       ],
     },
+    {
+      name: 'Level 3 · Sky Adventure',
+      startX: 52,
+      startY: 380,
+      hasHazardGround: false,
+      createPlatforms: () => [
+        // Starter ledge
+        { type: 'static', x: 25, y: 428, width: 105, height: 20, dx: 0, dy: 0 },
+        // Vertical climbing ledges & tall elevator platforms
+        {
+          type: 'moving',
+          x: 195,
+          y: 350,
+          width: 82,
+          height: 20,
+          speed: 135,
+          path: [
+            { x: 195, y: 390 },
+            { x: 195, y: 170 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 195,
+          prevY: 350,
+        },
+        { type: 'static', x: 355, y: 175, width: 96, height: 20, dx: 0, dy: 0 },
+        {
+          type: 'moving',
+          x: 560,
+          y: 290,
+          width: 84,
+          height: 20,
+          speed: 145,
+          path: [
+            { x: 560, y: 395 },
+            { x: 560, y: 145 },
+          ],
+          targetIndex: 1,
+          dx: 0,
+          dy: 0,
+          prevX: 560,
+          prevY: 290,
+        },
+        { type: 'static', x: 700, y: 345, width: 90, height: 20, dx: 0, dy: 0 },
+        // High sky finish platform
+        { type: 'finish', x: 815, y: 120, width: 120, height: 22, dx: 0, dy: 0 },
+      ],
+      tutorialSigns: [
+        { x: 403, y: 138, text: 'Checkpoint!' },
+      ],
+      createCheckpoints: () => [
+        { id: 'l3-cp1', x: 403, y: 175, active: false },
+      ],
+      // Strong wind zones: powerful updrafts & upper sky jetstream
+      windZones: [
+        { x: 115, y: 120, width: 120, height: 320, fx: 0, fy: -1150, label: '↑↑ UPDRAFT' },
+        { x: 465, y: 80, width: 220, height: 110, fx: 460, fy: -400, label: '→→ JETSTREAM' },
+        { x: 710, y: 140, width: 110, height: 220, fx: 0, fy: -1250, label: '↑↑ UPDRAFT' },
+      ],
+      createCollectibles: () => [
+        { id: 'l3-s1', type: 'star', x: 236, y: 245, radius: 12, value: 10, collected: false, phase: 0.0 },
+        { id: 'l3-s2', type: 'star', x: 403, y: 140, radius: 12, value: 10, collected: false, phase: 1.0 },
+        { id: 'l3-s3', type: 'star', x: 602, y: 240, radius: 12, value: 10, collected: false, phase: 2.0 },
+        { id: 'l3-c1', type: 'crystal', x: 175, y: 165, radius: 14, value: 25, collected: false, phase: 0.5 },
+        { id: 'l3-c2', type: 'crystal', x: 520, y: 120, radius: 14, value: 25, collected: false, phase: 1.7 },
+        { id: 'l3-c3', type: 'crystal', x: 602, y: 110, radius: 14, value: 25, collected: false, phase: 2.8 },
+        { id: 'l3-c4', type: 'crystal', x: 745, y: 265, radius: 14, value: 25, collected: false, phase: 3.6 },
+        { id: 'l3-c5', type: 'crystal', x: 875, y: 82, radius: 14, value: 25, collected: false, phase: 4.4 },
+      ],
+    },
   ];
 
   let currentLevelIndex = 0;
