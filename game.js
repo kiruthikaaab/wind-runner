@@ -30,6 +30,18 @@
       startX: 100,
       startY: 360,
     },
+    wind: {
+      horizontalForce: 420,
+      upwardForce: 1950,
+      particleCount: 28,
+    },
+  };
+
+  const WIND_DIRECTIONS = {
+    left: { label: 'LEFT', arrow: '←', ax: -1, ay: 0, color: '#38bdf8' },
+    neutral: { label: 'NEUTRAL', arrow: '•', ax: 0, ay: 0, color: '#cbd5e1' },
+    right: { label: 'RIGHT', arrow: '→', ax: 1, ay: 0, color: '#38bdf8' },
+    up: { label: 'UPWARD', arrow: '↑', ax: 0, ay: -1, color: '#34d399' },
   };
 
   // =========================================================================
@@ -64,9 +76,31 @@
     { x: 860, y: 72, radius: 30, speed: 12 },
   ];
 
+  const windState = {
+    direction: 'neutral',
+  };
+
+  const windButtons = Array.from(document.querySelectorAll('.wind-btn'));
+
+  const windParticles = Array.from({ length: CONFIG.wind.particleCount }, () => ({
+    x: Math.random() * CONFIG.width,
+    y: Math.random() * (CONFIG.height - CONFIG.groundHeight),
+    length: 18 + Math.random() * 24,
+    speed: 180 + Math.random() * 140,
+    alpha: 0.2 + Math.random() * 0.45,
+  }));
+
   const skyPlayer = createPlayer();
 
   let lastTime = 0;
+
+  function setWindDirection(dir) {
+    if (!WIND_DIRECTIONS[dir]) return;
+    windState.direction = dir;
+    for (const btn of windButtons) {
+      btn.classList.toggle('active', btn.dataset.wind === dir);
+    }
+  }
 
   function createPlayer() {
     return {
@@ -88,6 +122,7 @@
 
   function resetGame() {
     Object.assign(skyPlayer, createPlayer());
+    setWindDirection('neutral');
   }
 
   // =========================================================================
@@ -105,7 +140,18 @@
         keys.jump = true;
       }
       if (code === 'KeyR') resetGame();
+      if (code === 'Digit1') setWindDirection('left');
+      if (code === 'Digit2') setWindDirection('neutral');
+      if (code === 'Digit3') setWindDirection('right');
+      if (code === 'Digit4') setWindDirection('up');
     });
+
+    for (const btn of windButtons) {
+      btn.addEventListener('click', () => {
+        setWindDirection(btn.dataset.wind);
+        canvas.focus();
+      });
+    }
 
     window.addEventListener('keyup', (event) => {
       const code = event.code;
@@ -120,11 +166,31 @@
   // 4. Update & Physics Functions
   // =========================================================================
   function updateClouds(dt) {
+    const wind = WIND_DIRECTIONS[windState.direction];
+    const windBoost = wind.ax * 45;
     for (const cloud of clouds) {
-      cloud.x += cloud.speed * dt;
+      cloud.x += (cloud.speed + windBoost) * dt;
       if (cloud.x - cloud.radius * 2 > CONFIG.width) {
         cloud.x = -cloud.radius * 2;
+      } else if (cloud.x + cloud.radius * 2 < 0) {
+        cloud.x = CONFIG.width + cloud.radius * 2;
       }
+    }
+  }
+
+  function updateWindParticles(dt) {
+    const wind = WIND_DIRECTIONS[windState.direction];
+    if (windState.direction === 'neutral') return;
+
+    const maxH = CONFIG.height - CONFIG.groundHeight;
+    for (const pt of windParticles) {
+      pt.x += wind.ax * pt.speed * dt;
+      pt.y += wind.ay * pt.speed * dt;
+
+      if (pt.x > CONFIG.width + pt.length) pt.x = -pt.length;
+      if (pt.x < -pt.length) pt.x = CONFIG.width + pt.length;
+      if (pt.y < -pt.length) pt.y = maxH + pt.length;
+      if (pt.y > maxH + pt.length) pt.y = -pt.length;
     }
   }
 
@@ -180,9 +246,19 @@
       p.vy *= Math.pow(cfg.jumpCutMultiplier, dt * 15);
     }
 
-    // 3. Apply gravity (stronger while falling for snappy landings)
+    // 3. Apply gravity & active wind force
+    const wind = WIND_DIRECTIONS[windState.direction];
+    const windAccelX = wind.ax * CONFIG.wind.horizontalForce * (p.grounded ? 0.55 : 1);
+    const windAccelY = wind.ay * CONFIG.wind.upwardForce;
+
+    p.vx += windAccelX * dt;
+    p.vx = Math.max(-cfg.maxSpeed * 1.35, Math.min(cfg.maxSpeed * 1.35, p.vx));
+
     const gravity = p.vy > 0 ? CONFIG.gravity * CONFIG.fallGravityMultiplier : CONFIG.gravity;
-    p.vy = Math.min(p.vy + gravity * dt, CONFIG.maxFallSpeed);
+    p.vy = Math.min(p.vy + (gravity + windAccelY) * dt, CONFIG.maxFallSpeed);
+    if (windState.direction === 'up') {
+      p.vy = Math.max(p.vy, -460);
+    }
 
     // 4. Integrate position and resolve collisions
     p.x += p.vx * dt;
@@ -266,6 +342,7 @@
 
   function update(dt) {
     updateClouds(dt);
+    updateWindParticles(dt);
     updatePlayer(dt);
   }
 
@@ -374,7 +451,27 @@
     ctx.restore();
   }
 
+  function drawWindParticles() {
+    if (windState.direction === 'neutral') return;
+    const wind = WIND_DIRECTIONS[windState.direction];
+
+    ctx.save();
+    ctx.strokeStyle = wind.color;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+
+    for (const pt of windParticles) {
+      ctx.globalAlpha = pt.alpha;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(pt.x - wind.ax * pt.length, pt.y - wind.ay * pt.length);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawHUD() {
+    // Phase & state badge
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.beginPath();
     ctx.roundRect(14, 14, 240, 34, 8);
@@ -382,13 +479,32 @@
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 14px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`Wind Runner · Phase 2 · ${skyPlayer.state}`, 26, 36);
+    ctx.fillText(`Wind Runner · Phase 3 · ${skyPlayer.state}`, 26, 36);
+
+    // Live wind indicator
+    const wind = WIND_DIRECTIONS[windState.direction];
+    const indW = 164;
+    const indX = CONFIG.width - indW - 14;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(indX, 14, indW, 38, 8);
+    ctx.fill();
+
+    ctx.fillStyle = wind.color;
+    ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+    ctx.fillText(wind.arrow, indX + 14, 39);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`WIND: ${wind.label}`, indX + 40, 38);
   }
 
   function render() {
     ctx.clearRect(0, 0, CONFIG.width, CONFIG.height);
     drawBackground();
     drawClouds();
+    drawWindParticles();
     drawPlatforms();
     drawGround();
     drawPlayer();

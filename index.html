@@ -9,6 +9,13 @@
 <body>
   <main class="game-shell">
     <canvas id="gameCanvas" width="960" height="540" aria-label="Wind Runner game canvas"></canvas>
+    <div class="wind-controls" role="group" aria-label="Wind direction controls">
+      <span class="wind-label">Wind:</span>
+      <button type="button" class="wind-btn" data-wind="left">← Left <kbd>1</kbd></button>
+      <button type="button" class="wind-btn active" data-wind="neutral">• Neutral <kbd>2</kbd></button>
+      <button type="button" class="wind-btn" data-wind="right">Right → <kbd>3</kbd></button>
+      <button type="button" class="wind-btn" data-wind="up">↑ Upward <kbd>4</kbd></button>
+    </div>
     <div class="controls-hint">
       <span>Move: <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></span>
       <span>Jump: <kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd></span>
